@@ -46,10 +46,16 @@ jobs:
             sdkmanager --sdk_root="$ANDROID_SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           fi
 
-      - name: Capacitor Android Senkronize Et
+      - name: Capacitor Android Oluştur ve İkonları Yerleştir
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
+          if [ -d "android/app/src/main/res" ]; then
+            mkdir -p /tmp/custom_res
+            cp -r android/app/src/main/res/* /tmp/custom_res/
+          fi
+          rm -rf android
+          npx cap add android
+          if [ -d "/tmp/custom_res" ]; then
+            cp -rf /tmp/custom_res/* android/app/src/main/res/
           fi
           npx cap sync android
 
