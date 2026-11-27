@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="blueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#blueGrad)"/>
+  <circle cx="256" cy="256" r="165" fill="#FFFFFF" fill-opacity="0.10"/>
+  <g filter="url(#softShadow)">
+    <!-- Alt kapak -->
+    <path d="M116 178 C156 164 214 174 256 198 C298 174 356 164 396 178 L396 352 C356 338 298 348 256 372 C214 348 156 338 116 352 Z" fill="#DBEAFE"/>
+    <!-- Sol sayfa -->
+    <path d="M126 164 C164 150 214 160 253 186 L253 354 C214 330 164 320 126 334 Z" fill="#FFFFFF"/>
+    <!-- Sağ sayfa -->
+    <path d="M386 164 C348 150 298 160 259 186 L259 354 C298 330 348 320 386 334 Z" fill="#F8FAFC"/>
+    <!-- Sayfa çizgileri -->
+    <path d="M156 208 C182 202 206 208 228 218 M156 242 C182 236 206 242 228 252 M156 276 C182 270 206 276 228 286" stroke="#93C5FD" stroke-width="10" stroke-linecap="round" fill="none"/>
+    <path d="M356 208 C330 202 306 208 284 218 M356 242 C330 236 306 242 284 252 M356 276 C330 270 306 276 284 286" stroke="#93C5FD" stroke-width="10" stroke-linecap="round" fill="none"/>
+    <!-- Ayraç -->
+    <path d="M318 154 L348 154 L348 222 L333 208 L318 222 Z" fill="#FBBF24"/>
+  </g>
+</svg>

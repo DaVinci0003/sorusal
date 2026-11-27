@@ -1,0 +1,14 @@
+{
+  "appId": "com.sorusal.mobil",
+  "appName": "Soru Sal",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_launcher_foreground",
+      "iconColor": "#2563EB"
+    }
+  }
+}

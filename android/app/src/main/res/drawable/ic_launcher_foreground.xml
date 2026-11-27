@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Yumuşak alt gölge / ışık halkası -->
+    <path
+        android:fillColor="#26FFFFFF"
+        android:pathData="M54,24 C69,24 81,36 81,51 C81,66 69,78 54,78 C39,78 27,66 27,51 C27,36 39,24 54,24 Z" />
+
+    <!-- Kitap Alt Kapak Desteği -->
+    <path
+        android:fillColor="#DBEAFE"
+        android:pathData="M26,38 C34,35 46,37 54,42 C62,37 74,35 82,38 L82,73 C74,70 62,72 54,77 C46,72 34,70 26,73 Z" />
+
+    <!-- Sol Sayfa (Saf Beyaz) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,35 C36,32 46,34 53.5,39.5 L53.5,73.5 C46,68.5 36,66.5 28,69.5 Z" />
+
+    <!-- Sağ Sayfa (Saf Beyaz) -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M80,35 C72,32 62,34 54.5,39.5 L54.5,73.5 C62,68.5 72,66.5 80,69.5 Z" />
+
+    <!-- Sayfa Satır Çizgileri (Sol) -->
+    <path
+        android:strokeColor="#93C5FD"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M34,44 C39,43 44,44 48,46 M34,51 C39,50 44,51 48,53 M34,58 C39,57 44,58 48,60" />
+
+    <!-- Sayfa Satır Çizgileri (Sağ) -->
+    <path
+        android:strokeColor="#93C5FD"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M74,44 C69,43 64,44 60,46 M74,51 C69,50 64,51 60,53 M74,58 C69,57 64,58 60,60" />
+
+    <!-- Kitap Ayracı / Zarif Altın Parıltı -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M67,33 L73,33 L73,47 L70,44 L67,47 Z" />
+</vector>
