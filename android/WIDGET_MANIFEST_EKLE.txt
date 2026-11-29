@@ -1,0 +1,17 @@
+<!-- AndroidManifest.xml içindeki <application> etiketinin içine eklenecek Widget tanımı ve Bildirim izinleri -->
+<!--
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+<receiver
+    android:name=".SoruSalWidgetProvider"
+    android:exported="true"
+    android:label="Soru Sal (2x2)">
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+    <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_2x2_info" />
+</receiver>
+-->
