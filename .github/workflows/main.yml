@@ -1,72 +1,56 @@
-name: Build Soru Sal APK
+name: Build Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Repoyu Çek
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Node.js Kur
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Java 17 Kur
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Bağımlılıkları Yükle
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
         run: npm install
 
-      - name: Android SDK Ortamını Hazırla
-        run: |
-          export ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-$ANDROID_HOME}
-          if [ -z "$ANDROID_SDK_ROOT" ]; then
-            export ANDROID_SDK_ROOT=$HOME/android-sdk
-            mkdir -p "$ANDROID_SDK_ROOT"
-          fi
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
-          if [ ! -d "$ANDROID_SDK_ROOT/platform-tools" ]; then
-            mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
-            unzip -q cmdline-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
-            mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-            rm cmdline-tools.zip
-            yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses > /dev/null
-            sdkmanager --sdk_root="$ANDROID_SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          fi
+      - name: Add Android platform
+        run: npx cap add android
 
-      - name: Capacitor Android Oluştur ve İkonları Yerleştir
+      - name: Sync web assets and resources
         run: |
-          if [ -d "android/app/src/main/res" ]; then
-            mkdir -p /tmp/custom_res
-            cp -r android/app/src/main/res/* /tmp/custom_res/
-          fi
-          rm -rf android
-          npx cap add android
-          if [ -d "/tmp/custom_res" ]; then
-            cp -rf /tmp/custom_res/* android/app/src/main/res/
-          fi
           npx cap sync android
+          cp -r android/app/src/main/res/* android/app/src/main/res/
+          python3 android/patch_manifest.py android/app/src/main/AndroidManifest.xml
+          cp android/MainActivity.java android/app/src/main/java/com/sorusal/mobil/MainActivity.java
 
-      - name: Gradle ile APK Derle
+      - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug
 
-      - name: APK Artifact Olarak Yükle
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Soru-Sal-APK
+          name: soru-sal-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
