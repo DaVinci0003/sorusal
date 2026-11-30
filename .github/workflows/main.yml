@@ -42,8 +42,66 @@ jobs:
       - name: Sync web assets and resources
         run: |
           npx cap sync android
-          python3 android/patch_manifest.py android/app/src/main/AndroidManifest.xml
-          cp android/MainActivity.java android/app/src/main/java/com/sorusal/mobil/MainActivity.java
+          python3 - << 'EOF'
+          import xml.etree.ElementTree as ET
+          import os
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+
+          perms = [
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.SCHEDULE_EXACT_ALARM"
+          ]
+          existing_perms = {el.attrib.get(ns + "name") for el in root.findall("uses-permission")}
+          for p in perms:
+              if p not in existing_perms:
+                  el = ET.SubElement(root, "uses-permission")
+                  el.attrib[ns + "name"] = p
+
+          app = root.find("application")
+          if app is not None:
+              existing_receivers = {el.attrib.get(ns + "name") for el in app.findall("receiver")}
+              if ".SoruSalWidgetProvider" not in existing_receivers:
+                  recv = ET.SubElement(app, "receiver")
+                  recv.attrib[ns + "name"] = ".SoruSalWidgetProvider"
+                  recv.attrib[ns + "exported"] = "true"
+                  recv.attrib[ns + "label"] = "Soru Sal"
+
+                  intent_filter = ET.SubElement(recv, "intent-filter")
+                  action = ET.SubElement(intent_filter, "action")
+                  action.attrib[ns + "name"] = "android.appwidget.action.APPWIDGET_UPDATE"
+
+                  meta = ET.SubElement(recv, "meta-data")
+                  meta.attrib[ns + "name"] = "android.appwidget.provider"
+                  meta.attrib[ns + "resource"] = "@xml/widget_2x2_info"
+
+          tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+
+          main_activity_path = "android/app/src/main/java/com/sorusal/mobil/MainActivity.java"
+          os.makedirs(os.path.dirname(main_activity_path), exist_ok=True)
+          with open(main_activity_path, "w", encoding="utf-8") as f:
+              f.write("""package com.sorusal.mobil;
+
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      WebView wv = this.bridge.getWebView();
+                      wv.addJavascriptInterface(new SoruSalWidgetProvider.Bridge(this), "SoruSalNative");
+                  }
+              }
+          }
+          """)
+          EOF
 
       - name: Build Debug APK
         run: |
