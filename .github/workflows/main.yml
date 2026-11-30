@@ -31,11 +31,12 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund --loglevel=info
 
-      - name: Add Android platform if missing
+      - name: Ensure Android platform with gradlew
         run: |
-          if [ ! -d "android/app" ]; then
+          if [ ! -f "android/gradlew" ]; then
+            rm -rf android
             npx cap add android
           fi
 
