@@ -32,7 +32,6 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; background: var(--bg); color: var(--text); transition: background .25s, color .25s; }
 
-    /* Üst Header: Rank + Seviye + İlerleme Barı */
     header {
       display: flex; align-items: center; gap: 12px;
       padding: 12px 14px; background: var(--card); border-bottom: 1px solid var(--border);
@@ -64,7 +63,6 @@
     button.secondary { background: var(--card-soft); color: var(--text); border: 1px solid var(--border); }
     button.danger { background: var(--red); padding: 6px 10px; font-size: 12px; }
 
-    /* Altın Parlayan Değiştir Butonu & Kullanılınca Gri */
     .btn-change-gold {
       background: linear-gradient(135deg, #fbbf24, #d97706);
       color: #111827; font-weight: 800; padding: 8px 14px; border-radius: 10px;
@@ -89,7 +87,6 @@
       background: #f8fafc;
     }
 
-    /* Hamburger Menü */
     .drawer {
       position: fixed; top: 0; left: -290px; width: 275px; height: 100%;
       background: var(--card); z-index: 50; padding: 18px 18px calc(22px + env(safe-area-inset-bottom, 16px));
@@ -114,7 +111,6 @@
     }
     .row { display: flex; gap: 8px; align-items: center; }
 
-    /* Ekrana Tam Sığan D / Y / B Giriş Grid'i */
     .dyb-entry-grid {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr auto;
@@ -157,7 +153,6 @@
     .cal-gold { position: absolute; left: 0; right: 0; bottom: 0; background: var(--gold); box-shadow: 0 0 12px var(--gold-glow); z-index: 1; }
     .cal-cell > span { position: relative; z-index: 2; }
 
-    /* Gelişmiş Pop-up & Gün Detay Kartı */
     .modal {
       position: fixed; inset: 0; background: rgba(3, 7, 18, 0.78); backdrop-filter: blur(4px);
       z-index: 80; display: none; align-items: center; justify-content: center; padding: 14px;
@@ -177,7 +172,6 @@
       margin-top: 12px; background: var(--card-soft); border-radius: 16px; padding: 12px;
     }
 
-    /* Ayarlar Altındaki Renk & Widget Görsel Seçici */
     .tab-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .tab-btn { background: var(--card-soft); color: var(--muted); border: 1px solid var(--border); }
     .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -205,7 +199,6 @@
 <body>
   <div id="backdrop" class="backdrop" onclick="toggleMenu(false)"></div>
 
-  <!-- Hamburger Menü -->
   <aside id="drawer" class="drawer">
     <div class="drawer-top">
       <div class="row" style="margin-bottom:4px;">
@@ -221,7 +214,6 @@
     <div class="drawer-footer">Made by DaVinci</div>
   </aside>
 
-  <!-- Üst Header: Aktif Rank & Seviye + İlerleme Barı -->
   <header>
     <button class="menu-btn" onclick="toggleMenu(true)">☰</button>
     <div class="header-rank-area">
@@ -235,7 +227,6 @@
     </div>
   </header>
 
-  <!-- ANA SAYFA -->
   <main id="screen-home">
     <div class="card">
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
@@ -254,7 +245,6 @@
       </div>
     </div>
 
-    <!-- Yan Yana Kalın Halka Grafikler -->
     <div class="charts-grid">
       <div class="card">
         <div class="ring-wrap">
@@ -283,13 +273,11 @@
       </div>
     </div>
 
-    <!-- Aylık Çözülen Soru (D + Y etiketi kaldırıldı) -->
     <div class="card">
       <div style="font-weight:700; margin-bottom:6px; font-size:14px;">Aylık Çözülen Soru</div>
       <div class="bar-chart" id="monthlyBars"></div>
     </div>
 
-    <!-- Günlük Notlar -->
     <div class="card">
       <div style="font-weight:700; margin-bottom:8px; font-size:14px;">Günlük Notlar (<span id="noteCount">0</span>/5)</div>
       <div class="row" style="margin-bottom:10px;">
@@ -300,7 +288,6 @@
     </div>
   </main>
 
-  <!-- TAKVİM EKRANI -->
   <main id="screen-calendar" class="hidden">
     <div class="card">
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
@@ -311,7 +298,6 @@
     </div>
   </main>
 
-  <!-- AYARLAR EKRANI -->
   <main id="screen-settings" class="hidden">
     <div class="card" style="display:flex; flex-direction:column; gap:14px;">
       <div class="row" style="justify-content:space-between;">
@@ -348,24 +334,21 @@
       </div>
     </div>
 
-    <!-- En Altta: Renk ve Widget Görsel Seçimi -->
     <div class="card">
-      <div style="font-weight:800; margin-bottom:10px;">Renk ve Widget'lar</div>
+      <div style="font-weight:800; margin-bottom:10px;">Renk ve Çark</div>
       <div class="tab-switch">
         <button id="tabColorBtn" class="tab-btn active" onclick="switchShowcaseTab('color')">Renk</button>
-        <button id="tabWidgetBtn" class="tab-btn" onclick="switchShowcaseTab('widget')">Widget</button>
+        <button id="tabWheelBtn" class="tab-btn" onclick="switchShowcaseTab('wheel')">Çark</button>
       </div>
       <div id="showcaseColorGrid" class="showcase-grid"></div>
-      <div id="showcaseWidgetGrid" class="showcase-grid hidden"></div>
+      <div id="showcaseWheelGrid" class="showcase-grid hidden"></div>
     </div>
   </main>
 
-  <!-- TAKVİM GÜN DETAY POP-UP (PNG İndirme Özellikli) -->
   <div id="dayModal" class="modal" onclick="if(event.target===this) closeDayModal()">
     <div class="detail-modal-card" id="dayModalContent"></div>
   </div>
 
-  <!-- İLK AÇILIŞ & YENİ AY GÜNLÜK HEDEF BELİRLEME POP-UP -->
   <div id="goalModal" class="modal">
     <div class="detail-modal-card" style="max-width:360px; text-align:center;">
       <img src="icon.svg" alt="Soru Sal" style="width:52px; height:52px; border-radius:14px; margin-bottom:8px;" />
@@ -397,7 +380,7 @@
       { id: "royal", name: "Kraliyet Altın", xp: 15000, hex: "#eab308" }
     ];
 
-    const WIDGET_ITEMS = [
+    const WHEEL_ITEMS = [
       { id: "single", name: "Temel Halka", xp: 0 },
       { id: "double", name: "Çift Ray Halka", xp: 500 },
       { id: "dashed", name: "Ritmik Kesikli", xp: 2000 },
@@ -410,12 +393,11 @@
     const todayKey = () => new Date().toISOString().slice(0, 10);
     const monthKey = () => new Date().toISOString().slice(0, 7);
 
-    // Eski veya yeni yedeklerle tam uyumlu state yükleme
     function normalizeState(raw) {
       const base = {
         theme: "dark",
         selectedColor: "blue",
-        selectedWidget: "single",
+        selectedWheel: "single",
         goalByMonth: {},
         goalChangedMonth: null,
         notifEnabled: true,
@@ -427,6 +409,7 @@
       return {
         ...base,
         ...raw,
+        selectedWheel: raw.selectedWheel || raw.selectedWidget || "single",
         goalByMonth: raw.goalByMonth || {},
         days: raw.days || {},
         notes: raw.notes || {}
@@ -438,6 +421,15 @@
     );
 
     let isFirstGoalSetup = false;
+
+    function syncNativeWidget(solved, goal) {
+      const pct = Math.min(100, Math.max(0, Math.round((solved / (goal || 100)) * 100)));
+      try {
+        if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetProgress === "function") {
+          window.SoruSalNative.updateWidgetProgress(pct);
+        }
+      } catch (e) {}
+    }
 
     function save() {
       localStorage.setItem("soruSalState", JSON.stringify(state));
@@ -531,18 +523,60 @@
       }
     }
 
-    function buildGoalRingSVG(solved, goal) {
+    /* Seçili Çark Şekline Göre Sol Hedef Halkasını Çizme */
+    function buildStyledGoalRingSVG(solved, goal, wheelStyle = state.selectedWheel) {
       const safeGoal = goal || 100;
       const baseRatio = Math.min(1, solved / safeGoal);
       const goldRatio = solved > safeGoal ? Math.min(1, (solved - safeGoal) / safeGoal) : 0;
       const r = 50, c = 2 * Math.PI * r;
-      let svg = `<circle cx="66" cy="66" r="${r}" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="16"/>`;
-      svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--accent)" stroke-width="16"
-        stroke-dasharray="${baseRatio * c} ${c}" stroke-linecap="round" transform="rotate(-90 66 66)"/>`;
-      if (goldRatio > 0) {
-        svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--gold)" stroke-width="16"
-          class="gold-aura" stroke-dasharray="${goldRatio * c} ${c}" stroke-linecap="round" transform="rotate(-90 66 66)"/>`;
+      const baseDash = `${baseRatio * c} ${c}`;
+      const goldDash = `${goldRatio * c} ${c}`;
+
+      let svg = "";
+
+      if (wheelStyle === "glow") {
+        svg += `<circle cx="66" cy="66" r="42" fill="rgba(37,99,235,0.14)" />`;
       }
+
+      const dashAttr = wheelStyle === "dashed" ? `stroke-dasharray="10 6"` : `stroke-dasharray="${baseDash}" stroke-linecap="round"`;
+      const strokeW = wheelStyle === "aurora_ring" ? 19 : 16;
+
+      svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="${strokeW}"/>`;
+
+      if (wheelStyle === "dashed") {
+        const activeLen = baseRatio * c;
+        svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${strokeW}"
+          stroke-dasharray="9 6" transform="rotate(-90 66 66)"
+          clip-path="inset(0)" style="stroke-dashoffset:0; opacity:${baseRatio > 0 ? 1 : 0.25}"/>`;
+        svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${strokeW}"
+          stroke-dasharray="${activeLen} ${c}" stroke-linecap="round" transform="rotate(-90 66 66)"/>`;
+      } else if (wheelStyle === "double") {
+        const innerR = 39, innerC = 2 * Math.PI * innerR;
+        svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--accent)" stroke-width="11"
+          stroke-dasharray="${baseDash}" stroke-linecap="round" transform="rotate(-90 66 66)"/>`;
+        svg += `<circle cx="66" cy="66" r="${innerR}" fill="none" stroke="#38bdf8" stroke-width="5"
+          stroke-dasharray="${baseRatio * innerC} ${innerC}" stroke-linecap="round" transform="rotate(-90 66 66)"/>`;
+      } else if (wheelStyle === "neon_ring") {
+        svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${strokeW}"
+          stroke-dasharray="${baseDash}" stroke-linecap="round" transform="rotate(-90 66 66)"
+          style="filter:drop-shadow(0 0 9px var(--accent))"/>`;
+      } else {
+        svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${strokeW}"
+          ${dashAttr} transform="rotate(-90 66 66)"/>`;
+      }
+
+      if (goldRatio > 0) {
+        svg += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--gold)" stroke-width="${strokeW}"
+          class="gold-aura" stroke-dasharray="${goldDash}" stroke-linecap="round" transform="rotate(-90 66 66)"/>`;
+      }
+
+      if (wheelStyle === "cosmic") {
+        const angle = (-90 + baseRatio * 360) * (Math.PI / 180);
+        const sx = 66 + r * Math.cos(angle);
+        const sy = 66 + r * Math.sin(angle);
+        svg += `<circle cx="${sx}" cy="${sy}" r="6" fill="#fef08a" stroke="#f59e0b" stroke-width="2"/>`;
+      }
+
       return svg;
     }
 
@@ -570,7 +604,7 @@
     function drawGoalRing(solved, goal) {
       const safeGoal = goal || 100;
       const pct = Math.round((solved / safeGoal) * 100);
-      document.getElementById("goalSvg").innerHTML = buildGoalRingSVG(solved, safeGoal);
+      document.getElementById("goalSvg").innerHTML = buildStyledGoalRingSVG(solved, safeGoal, state.selectedWheel);
       document.getElementById("goalPct").textContent = `%${pct}`;
       document.getElementById("solvedCountText").textContent = `${solved} soru`;
     }
@@ -679,7 +713,6 @@
       document.getElementById("calGrid").innerHTML = html;
     }
 
-    /* Gelişmiş Takvim Gün Detay Pop-Up + PNG İndirme */
     function openDayModal(key) {
       const data = getDay(key);
       const goal = getGoal(key.slice(0, 7)) || 100;
@@ -702,7 +735,7 @@
         <div class="charts-grid">
           <div style="background:var(--card-soft); border-radius:16px; padding:10px; text-align:center;">
             <div class="ring-wrap" style="width:110px; height:110px;">
-              <svg width="110" height="110" viewBox="0 0 132 132">${buildGoalRingSVG(solved, goal)}</svg>
+              <svg width="110" height="110" viewBox="0 0 132 132">${buildStyledGoalRingSVG(solved, goal, state.selectedWheel)}</svg>
               <div class="ring-center" style="font-size:17px;">%${goalPct}</div>
             </div>
             <div style="font-size:11px; color:var(--muted); font-weight:700;">Hedef</div>
@@ -744,7 +777,6 @@
       document.getElementById("dayModal").classList.remove("open");
     }
 
-    /* Gün Detayını Yüksek Çözünürlüklü PNG Kart Olarak İndirme */
     function downloadDayPNG(key) {
       const data = getDay(key);
       const goal = getGoal(key.slice(0, 7)) || 100;
@@ -761,7 +793,6 @@
       canvas.height = 840 + notes.length * 36;
       const ctx = canvas.getContext("2d");
 
-      // Arka plan kartı
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -770,12 +801,10 @@
       ctx.roundRect(30, 30, canvas.width - 60, canvas.height - 60, 32);
       ctx.fill();
 
-      // Başlık
       ctx.fillStyle = "#f8fafc";
       ctx.font = "bold 32px system-ui, sans-serif";
       ctx.fillText(`Soru Sal • ${key}`, 64, 95);
 
-      // Sol Halka: Hedef
       const drawArc = (cx, cy, r, start, end, color, width) => {
         ctx.beginPath();
         ctx.arc(cx, cy, r, start, end);
@@ -800,7 +829,6 @@
       ctx.fillStyle = "#94a3b8";
       ctx.fillText("Hedef", 220, 395);
 
-      // Sağ Halka: D / Y / B Oranı
       drawArc(540, 260, 95, 0, Math.PI * 2, "rgba(148,163,184,0.2)", 26);
       if (total > 0) {
         let curAngle = -Math.PI / 2;
@@ -829,7 +857,6 @@
       ctx.fillStyle = "#94a3b8";
       ctx.fillText("Oran", 540, 395);
 
-      // Alt İstatistik Kutusu
       ctx.fillStyle = "rgba(255,255,255,0.05)";
       ctx.beginPath();
       ctx.roundRect(64, 435, canvas.width - 128, 175, 22);
@@ -855,7 +882,6 @@
       ctx.fillStyle = "#94a3b8";
       ctx.fillText(`Boş: ${data.b} (%${pct(data.b)})`, canvas.width - 92, 575);
 
-      // Notlar
       ctx.textAlign = "left";
       ctx.fillStyle = "#f8fafc";
       ctx.font = "bold 20px system-ui, sans-serif";
@@ -898,32 +924,32 @@
 
     function switchShowcaseTab(tab) {
       document.getElementById("tabColorBtn").classList.toggle("active", tab === "color");
-      document.getElementById("tabWidgetBtn").classList.toggle("active", tab === "widget");
+      document.getElementById("tabWheelBtn").classList.toggle("active", tab === "wheel");
       document.getElementById("showcaseColorGrid").classList.toggle("hidden", tab !== "color");
-      document.getElementById("showcaseWidgetGrid").classList.toggle("hidden", tab !== "widget");
+      document.getElementById("showcaseWheelGrid").classList.toggle("hidden", tab !== "wheel");
     }
 
-    function getWidgetPreviewSVG(id, accent) {
+    function getWheelPreviewSVG(id, accent) {
       if (id === "double") {
         return `<svg width="64" height="64" viewBox="0 0 80 80">
           <circle cx="40" cy="40" r="30" fill="none" stroke="${accent}" stroke-width="6" stroke-dasharray="140 190" stroke-linecap="round"/>
-          <circle cx="40" cy="40" r="20" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="90 130" stroke-linecap="round"/>
+          <circle cx="40" cy="40" r="20" fill="none" stroke="#38bdf8" stroke-width="4" stroke-dasharray="90 130" stroke-linecap="round"/>
         </svg>`;
       }
       if (id === "dashed") {
         return `<svg width="64" height="64" viewBox="0 0 80 80">
-          <circle cx="40" cy="40" r="28" fill="none" stroke="${accent}" stroke-width="10" stroke-dasharray="10 6"/>
+          <circle cx="40" cy="40" r="28" fill="none" stroke="${accent}" stroke-width="10" stroke-dasharray="9 6"/>
         </svg>`;
       }
       if (id === "glow") {
         return `<svg width="64" height="64" viewBox="0 0 80 80">
-          <circle cx="40" cy="40" r="28" fill="rgba(37,99,235,0.18)" stroke="${accent}" stroke-width="10"/>
+          <circle cx="40" cy="40" r="22" fill="${accent}" fill-opacity="0.18"/>
+          <circle cx="40" cy="40" r="28" fill="none" stroke="${accent}" stroke-width="10"/>
         </svg>`;
       }
       if (id === "aurora_ring") {
         return `<svg width="64" height="64" viewBox="0 0 80 80">
-          <circle cx="40" cy="40" r="28" fill="none" stroke="${accent}" stroke-width="13" stroke-linecap="round"/>
-          <circle cx="40" cy="40" r="28" fill="none" stroke="#38bdf8" stroke-width="5" stroke-dasharray="70 180" stroke-linecap="round"/>
+          <circle cx="40" cy="40" r="28" fill="none" stroke="${accent}" stroke-width="14" stroke-linecap="round"/>
         </svg>`;
       }
       if (id === "neon_ring") {
@@ -933,8 +959,8 @@
       }
       if (id === "cosmic") {
         return `<svg width="64" height="64" viewBox="0 0 80 80">
-          <circle cx="40" cy="40" r="29" fill="none" stroke="#eab308" stroke-width="10" style="filter:drop-shadow(0 0 7px #f59e0b)"/>
-          <circle cx="40" cy="11" r="4" fill="#fff"/>
+          <circle cx="40" cy="40" r="28" fill="none" stroke="#eab308" stroke-width="10"/>
+          <circle cx="40" cy="12" r="4.5" fill="#fef08a"/>
         </svg>`;
       }
       return `<svg width="64" height="64" viewBox="0 0 80 80">
@@ -958,13 +984,13 @@
         </div>`;
       }).join("");
 
-      document.getElementById("showcaseWidgetGrid").innerHTML = WIDGET_ITEMS.map(item => {
+      document.getElementById("showcaseWheelGrid").innerHTML = WHEEL_ITEMS.map(item => {
         const unlocked = xp >= item.xp;
-        const selected = state.selectedWidget === item.id;
+        const selected = state.selectedWheel === item.id;
         return `<div class="showcase-item ${unlocked ? "" : "locked"} ${selected ? "selected" : ""}"
-          onclick="selectWidget('${item.id}', ${item.xp})">
+          onclick="selectWheel('${item.id}', ${item.xp})">
           ${unlocked ? "" : `<span class="lock-badge">🔒 ${item.xp} XP</span>`}
-          ${getWidgetPreviewSVG(item.id, activeColorObj.hex)}
+          ${getWheelPreviewSVG(item.id, activeColorObj.hex)}
           <div style="font-size:12px; font-weight:800;">${item.name}</div>
         </div>`;
       }).join("");
@@ -981,18 +1007,17 @@
       renderShowcase();
     }
 
-    function selectWidget(id, reqXP) {
+    function selectWheel(id, reqXP) {
       const xp = calcXP();
       if (xp < reqXP) {
-        alert(`Bu 2x2 widget stilini açmak için ${reqXP} XP gerekiyor. Mevcut XP: ${xp}`);
+        alert(`Bu çark şeklini açmak için ${reqXP} XP gerekiyor. Mevcut XP: ${xp}`);
         return;
       }
-      state.selectedWidget = id;
+      state.selectedWheel = id;
       save();
       renderShowcase();
     }
 
-    /* Yerel Bildirim Planlama (Hedef tamamlandıysa otomatik susturur) */
     async function updateNotificationSchedule() {
       const enabledEl = document.getElementById("notifEnabled");
       const timeEl = document.getElementById("notifTime");
@@ -1015,7 +1040,6 @@
         const target = new Date();
         target.setHours(hh, mm, 0, 0);
 
-        // Eğer bugünün hedefi tamamlandıysa bugün bildirim gönderme, yarına kur
         if (solvedToday >= goal || target <= new Date()) {
           target.setDate(target.getDate() + 1);
         }
@@ -1055,11 +1079,10 @@
       });
     }
 
-    /* Eski ve Yeni .json Yedeklerini İndirme ve Geri Yükleme */
     function exportBackup() {
       const payload = {
         app: "Soru Sal",
-        version: 3,
+        version: 4,
         exportedAt: new Date().toISOString(),
         ...state
       };
@@ -1100,19 +1123,16 @@
       const xp = calcXP();
       const rk = calcRank(xp);
 
-      // Üst Header: Rank + Seviye + İlerleme Barı
       document.getElementById("headerRankName").textContent = rk.rankName;
       document.getElementById("headerRankLvl").textContent = `Seviye ${rk.level}/5`;
       document.getElementById("headerRankBar").style.width = `${rk.pct}%`;
 
-      // Hamburger Menü İçindeki Detaylı Rank & XP Bilgisi
       document.getElementById("drawerRankDetails").innerHTML = `
         <div><strong>${rk.rankName}</strong> • Seviye ${rk.level}/5</div>
         <div style="color:var(--gold); font-weight:800;">Toplam XP: ${xp}</div>
         <div style="color:var(--muted); font-size:12px;">Seviye İlerlemesi: ${rk.inLevel} / ${rk.step} XP (%${rk.pct})</div>
       `;
 
-      // Hedef ve Değiştir Butonu (Hakkı varsa altın parlar, yoksa gri)
       document.getElementById("goalDisplay").textContent = goal;
       const changeBtn = document.getElementById("goalChangeBtn");
       if (state.goalChangedMonth === m) {
@@ -1128,9 +1148,9 @@
       drawRatioRing(day.d, day.y, day.b);
       renderBars();
       renderNotes();
+      syncNativeWidget(solved, goal);
     }
 
-    // Açılışta bildirim izni ve aylık hedef kontrolü
     window.addEventListener("DOMContentLoaded", async () => {
       renderAll();
       checkMonthlyGoalPrompt();

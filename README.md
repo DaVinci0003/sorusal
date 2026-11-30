@@ -1,9 +1,6 @@
-# Soru Sal (v3)
+# Soru Sal (v4)
 
 ## Yenilikler
-- **Üst Header:** Aktif Rank ve Seviye bilgisi ile tamamlanma barı.
-- **Günlük Hedef & Değiştir Butonu:** İlk açılış ve ay geçişinde hedef belirleme penceresi; hakkı varken parlayan altın **Değiştir** butonu.
-- **Takvim Gün Detay Pop-Up & PNG İndirme:** Yan yana iki kalın halka grafik, altta solda çözülen soru, sağda renkli D/Y/B sayıları ve oranları, gün notları ve **PNG İndir** butonu.
-- **Ayarlar > Renk ve Widget'lar:** Kilitli/açık renk paletleri ve 2x2 widget görsel önizlemeleri.
-- **Hamburger Menü:** Sol altta `Made by DaVinci` imzası.
-- **Native Android 2x2 Widget & Bildirimler:** `SoruSalWidgetProvider.java` ve Capacitor `LocalNotifications` entegrasyonu.
+- **Gerçek Android 2x2 Widget:** `SoruSalWidgetProvider` sınıfı, `MainActivity` JavaScript köprüsü (`SoruSalNative.updateWidgetProgress`) ve `patch_manifest.py` eklendi.
+- **Ayarlar > Renk ve Çark:** Seçilen çark stili doğrudan ana sayfadaki sol hedef halkasının şeklini anlık değiştirir.
+- **GitHub Actions İpucu:** `npx cap add android` sonrasında `MainActivity.java` içine `SoruSalNative` arayüzünü ekleyip `patch_manifest.py` ile `AndroidManifest.xml` içine `<receiver>` kaydını eklediğinizde telefonun widget menüsünde **Soru Sal** doğrudan görünür.

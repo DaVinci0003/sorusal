@@ -3,8 +3,8 @@
     <item android:id="@android:id/background">
         <shape
             android:shape="ring"
-            android:innerRadiusRatio="2.8"
-            android:thicknessRatio="8.5"
+            android:innerRadiusRatio="2.7"
+            android:thicknessRatio="8.0"
             android:useLevel="false">
             <solid android:color="#3394A3B8" />
         </shape>
@@ -15,8 +15,8 @@
             android:toDegrees="270">
             <shape
                 android:shape="ring"
-                android:innerRadiusRatio="2.8"
-                android:thicknessRatio="8.5"
+                android:innerRadiusRatio="2.7"
+                android:thicknessRatio="8.0"
                 android:useLevel="true">
                 <solid android:color="#2563EB" />
             </shape>
