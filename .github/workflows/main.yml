@@ -42,7 +42,6 @@ jobs:
       - name: Sync web assets and resources
         run: |
           npx cap sync android
-          cp -r android/app/src/main/res/* android/app/src/main/res/
           python3 android/patch_manifest.py android/app/src/main/AndroidManifest.xml
           cp android/MainActivity.java android/app/src/main/java/com/sorusal/mobil/MainActivity.java
 
