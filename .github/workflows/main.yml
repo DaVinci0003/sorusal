@@ -40,10 +40,11 @@ jobs:
             npx cap add android
           fi
 
-      - name: Update web assets and widget resources
+      - name: Apply SoruSal UI and Widget fixes cleanly
         run: |
           python3 - << 'PYEOF'
           import os
+          import re
           import xml.etree.ElementTree as ET
 
           html_path = "www/index.html"
@@ -51,320 +52,472 @@ jobs:
               with open(html_path, "r", encoding="utf-8") as f:
                   content = f.read()
 
-              if "sorusal-v5-styles" not in content:
-                  style_block = (
-                      '<style id="sorusal-v5-styles">'
-                      ':root{--accent:#2563eb;--accent-2:#60a5fa}'
-                      'body[data-theme-mode="dark"]{--bg:#0b1220;--card:#111827;--card-2:#1f2937;--text:#f8fafc;--muted:#94a3b8;--border:rgba(148,163,184,0.18)}'
-                      'body[data-theme-mode="light"]{--bg:#f8fafc;--card:#ffffff;--card-2:#f1f5f9;--text:#0f172a;--muted:#64748b;--border:rgba(15,23,42,0.12)}'
-                      '.month-nav-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}'
-                      '.month-nav-btn{width:38px;height:38px;border-radius:12px;border:1px solid var(--border);background:var(--card-2);color:var(--text);font-weight:700;cursor:pointer}'
-                      '.month-nav-btn:disabled,.month-nav-btn.is-blocked{opacity:0.35;cursor:not-allowed}'
-                      '.month-summary-box{margin-top:12px;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--border)}'
-                      '.theme-mode-switch{display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid var(--border)}'
-                      '.theme-mode-switch button{border:0;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;background:var(--card-2);color:var(--text)}'
-                      '.theme-mode-switch button.active{background:var(--accent);color:#fff}'
-                      '</style>'
-                  )
-                  content = content.replace("</head>", style_block + "\n</head>")
+              content = re.sub(r'<style id="sorusal-v5-styles">[\s\S]*?</style>\n?', "", content)
+              content = re.sub(r'<script id="sorusal-v5-script">[\s\S]*?</script>\n?', "", content)
+              content = content.replace('"Kasim"', '"Kasım"').replace('"Aralik"', '"Aralık"')
 
-              if "sorusal-v5-script" not in content:
-                  script_block = """<script id="sorusal-v5-script">
-          const COLOR_THEMES = {
-            ocean: { name: "Okyanus Mavisi", accent: "#2563eb", accent2: "#60a5fa", correct: "#10b981", wrong: "#ef4444", blank: "#94a3b8" },
-            emerald: { name: "Zumrut Orman", accent: "#059669", accent2: "#34d399", correct: "#16a34a", wrong: "#f97316", blank: "#94a3b8" },
-            sunset: { name: "Gun Batimi", accent: "#ea580c", accent2: "#fb923c", correct: "#22c55e", wrong: "#e11d48", blank: "#a1a1aa" },
-            royal: { name: "Kraliyet Moru", accent: "#7c3aed", accent2: "#a78bfa", correct: "#10b981", wrong: "#f43f5e", blank: "#94a3b8" },
-            rose: { name: "Gul Kuvars", accent: "#db2777", accent2: "#f472b6", correct: "#14b8a6", wrong: "#dc2626", blank: "#94a3b8" }
-          };
+              color_theme_css = """
+    [data-color="emerald"][data-theme="dark"] { --bg: #052e23; --card: #064e3b; }
+    [data-color="emerald"][data-theme="light"] { --bg: #ecfdf5; --card: #ffffff; }
+    [data-color="ocean"][data-theme="dark"] { --bg: #082f49; --card: #0c4a6e; }
+    [data-color="ocean"][data-theme="light"] { --bg: #f0f9ff; --card: #ffffff; }
+    [data-color="copper"][data-theme="dark"] { --bg: #2a1008; --card: #431407; }
+    [data-color="copper"][data-theme="light"] { --bg: #fff7ed; --card: #ffffff; }
+    [data-color="aurora"][data-theme="dark"] { --bg: #1e1035; --card: #2e1065; }
+    [data-color="aurora"][data-theme="light"] { --bg: #f5f3ff; --card: #ffffff; }
+    [data-color="neon"][data-theme="dark"] { --bg: #2b091c; --card: #500724; }
+    [data-color="neon"][data-theme="light"] { --bg: #fdf2f8; --card: #ffffff; }
+    [data-color="royal"][data-theme="dark"] { --bg: #271b05; --card: #422006; }
+    [data-color="royal"][data-theme="light"] { --bg: #fefce8; --card: #ffffff; }
+"""
+              if '[data-color="emerald"][data-theme="dark"]' not in content and "</style>" in content:
+                  content = content.replace("</style>", color_theme_css + "  </style>", 1)
 
-          function getThemeMode() {
-            const saved = localStorage.getItem("sorusal_theme_mode");
-            return (saved === "light" || saved === "dark") ? saved : "dark";
-          }
+              old_cal_screen = """  <main id="screen-calendar" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <strong>Takvim Görünümü</strong>
+        <button class="secondary" onclick="showScreen('home')">← Ana Sayfa</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+  </main>"""
 
-          function setThemeMode(mode) {
-            const m = mode === "light" ? "light" : "dark";
-            localStorage.setItem("sorusal_theme_mode", m);
-            document.body.setAttribute("data-theme-mode", m);
-            renderV5UI();
-          }
+              new_cal_screen = """  <main id="screen-calendar" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <strong>Takvim Görünümü</strong>
+        <button class="secondary" onclick="showScreen('home')">← Ana Sayfa</button>
+      </div>
+      <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <button class="secondary" style="padding:6px 12px;" onclick="changeCalMonth(-1)">‹</button>
+        <strong id="calMonthTitle" style="font-size:15px;"></strong>
+        <button id="calNextMonthBtn" class="secondary" style="padding:6px 12px;" onclick="changeCalMonth(1)">›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div id="pastSummaryBtnWrap" class="hidden" style="display:flex; justify-content:flex-end; margin-top:10px;">
+        <button style="padding:8px 14px; font-size:12px;" onclick="openMonthSummaryModal()">Özeti Göster</button>
+      </div>
+    </div>
+  </main>"""
 
-          function applyThemePalette() {
-            const mode = getThemeMode();
-            document.body.setAttribute("data-theme-mode", mode);
-            const tKey = (typeof state !== "undefined" && state.themeKey && COLOR_THEMES[state.themeKey])
-              ? state.themeKey
-              : (localStorage.getItem("sorusal_color_theme") || "ocean");
-            const pal = COLOR_THEMES[tKey] || COLOR_THEMES.ocean;
-            document.documentElement.style.setProperty("--accent", pal.accent);
-            document.documentElement.style.setProperty("--accent-2", pal.accent2);
-            return pal;
-          }
+              if old_cal_screen in content:
+                  content = content.replace(old_cal_screen, new_cal_screen, 1)
 
-          function isWidgetDetailsOn() {
-            if (typeof state !== "undefined" && typeof state.widgetShowDetails === "boolean") {
-              return state.widgetShowDetails;
+              old_theme_row = """      <div class="row" style="justify-content:space-between;">
+        <span>Görünüm Modu</span>
+        <button class="secondary" onclick="toggleTheme()">Koyu / Açık Değiştir</button>
+      </div>"""
+
+              new_theme_row = """      <div class="row" style="justify-content:space-between;">
+        <span>Görünüm Modu</span>
+        <button class="secondary" onclick="toggleTheme()">Koyu / Açık Değiştir</button>
+      </div>
+
+      <div class="row" style="justify-content:space-between;">
+        <span>Widget Detayı</span>
+        <button id="widgetDetailBtn" onclick="toggleWidgetDetail()">Açık</button>
+      </div>"""
+
+              if 'id="widgetDetailBtn"' not in content and old_theme_row in content:
+                  content = content.replace(old_theme_row, new_theme_row, 1)
+
+              old_goal_btn = """      <button style="width:100%; padding:12px;" onclick="confirmGoalModal()">Tamam</button>"""
+              new_goal_btn = """      <div class="row" style="gap:10px;">
+        <button class="secondary" style="flex:1; padding:12px;" onclick="closeGoalModal()">İptal</button>
+        <button style="flex:1; padding:12px;" onclick="confirmGoalModal()">Kaydet</button>
+      </div>"""
+              if old_goal_btn in content:
+                  content = content.replace(old_goal_btn, new_goal_btn, 1)
+
+              if "sorusal-clean-helpers" not in content and "</script>" in content:
+                  helper_js = """
+    // sorusal-clean-helpers
+    const MONTHS_TR = [
+      "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+      "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
+    ];
+
+    if (typeof calViewYear === "undefined") {
+      var calViewYear = new Date().getFullYear();
+      var calViewMonth = new Date().getMonth();
+    }
+
+    function toggleWidgetDetail() {
+      state.widgetDetail = state.widgetDetail === false ? true : false;
+      save();
+    }
+
+    function closeGoalModal() {
+      const el = document.getElementById("goalModal");
+      if (el) el.classList.remove("open");
+    }
+
+    async function saveUniversalFile(fileName, base64Data, textData, mimeType) {
+      const fs = window.Capacitor?.Plugins?.Filesystem;
+      if (fs) {
+        for (const directory of ["DOCUMENTS", "EXTERNAL_STORAGE", "CACHE", "DATA"]) {
+          try {
+            const opts = textData !== null
+              ? { path: fileName, data: textData, directory, encoding: "utf8", recursive: true }
+              : { path: fileName, data: base64Data, directory, recursive: true };
+            const res = await fs.writeFile(opts);
+            const share = window.Capacitor?.Plugins?.Share;
+            if (share && res?.uri) {
+              try { await share.share({ title: fileName, url: res.uri }); } catch (e) {}
             }
-            return localStorage.getItem("sorusal_widget_details") !== "false";
-          }
+            alert("Dosya indirildi (" + directory + "): " + fileName);
+            return;
+          } catch (err) {}
+        }
+      }
+      const blob = textData !== null
+        ? new Blob([textData], { type: mimeType })
+        : new Blob([Uint8Array.from(atob(base64Data), c => c.charCodeAt(0))], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
 
-          function setWidgetDetailsOn(val) {
-            const flag = Boolean(val);
-            localStorage.setItem("sorusal_widget_details", String(flag));
-            if (typeof state !== "undefined") {
-              state.widgetShowDetails = flag;
-              if (typeof saveState === "function") saveState();
-            }
-            pushWidgetDetails();
-          }
+    function changeCalMonth(delta) {
+      const now = new Date();
+      let ny = calViewYear;
+      let nm = calViewMonth + delta;
+      if (nm < 0) { nm = 11; ny -= 1; }
+      if (nm > 11) { nm = 0; ny += 1; }
+      if (ny > now.getFullYear() || (ny === now.getFullYear() && nm > now.getMonth())) return;
+      calViewYear = ny;
+      calViewMonth = nm;
+      renderCalendar();
+    }
 
-          function pushWidgetDetails() {
-            const goal = Math.max(1, Number((typeof state !== "undefined" && (state.dailyGoal || state.goal)) || 100));
-            const tKey = typeof todayKey === "function" ? todayKey() : new Date().toISOString().slice(0, 10);
-            const dayObj = (typeof state !== "undefined" && state.days && state.days[tKey]) ? state.days[tKey] : {};
-            const solved = Number(dayObj.solved ?? ((Number(dayObj.correct || 0) + Number(dayObj.wrong || 0) + Number(dayObj.blank || 0)))) || 0;
-            const pct = Math.max(0, Math.min(100, Math.round((solved / goal) * 100)));
-            const pal = applyThemePalette();
-            const txtColor = getThemeMode() === "light" ? "#0F172A" : "#F8FAFC";
+    function renderCalendar() {
+      const now = new Date();
+      const isCurrentMonth = calViewYear === now.getFullYear() && calViewMonth === now.getMonth();
+      const titleEl = document.getElementById("calMonthTitle");
+      if (titleEl) titleEl.textContent = MONTHS_TR[calViewMonth] + " " + calViewYear;
+
+      const nextBtn = document.getElementById("calNextMonthBtn");
+      if (nextBtn) {
+        nextBtn.disabled = isCurrentMonth;
+        nextBtn.style.opacity = isCurrentMonth ? "0.35" : "1";
+        nextBtn.style.background = isCurrentMonth ? "#1e293b" : "";
+      }
+
+      const summaryWrap = document.getElementById("pastSummaryBtnWrap");
+      if (summaryWrap) {
+        summaryWrap.classList.toggle("hidden", isCurrentMonth);
+        summaryWrap.style.display = isCurrentMonth ? "none" : "flex";
+      }
+
+      const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+      const mKey = calViewYear + "-" + String(calViewMonth + 1).padStart(2, "0");
+      const goal = getGoal(mKey) || 100;
+      let html = "";
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = mKey + "-" + String(d).padStart(2, "0");
+        const data = getDay(key);
+        const solved = data.d + data.y;
+        const basePct = Math.min(100, Math.round((solved / goal) * 100));
+        const overPct = solved > goal ? Math.min(100, Math.round(((solved - goal) / goal) * 100)) : 0;
+        const hasNote = (state.notes[key] || []).length > 0;
+        html += `<div class="cal-cell" onclick="openDayModal('${key}')">
+          <div class="cal-fill" style="height:${basePct}%"></div>
+          ${overPct > 0 ? `<div class="cal-gold" style="height:${overPct}%"></div>` : ""}
+          <span>${d}</span>
+          <span>${hasNote ? "📝" : ""}</span>
+        </div>`;
+      }
+      const grid = document.getElementById("calGrid");
+      if (grid) grid.innerHTML = html;
+    }
+
+    function getMonthSummaryStats(year, month) {
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const mKey = year + "-" + String(month + 1).padStart(2, "0");
+      const dailyGoal = getGoal(mKey) || 100;
+      const monthGoal = dailyGoal * daysInMonth;
+      let totalD = 0, totalY = 0, totalB = 0, bestDay = null, bestSolved = -1;
+      const bars = [];
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = mKey + "-" + String(d).padStart(2, "0");
+        const item = getDay(key);
+        const s = item.d + item.y;
+        totalD += item.d;
+        totalY += item.y;
+        totalB += item.b;
+        bars.push({ day: d, solved: s });
+        if (s > bestSolved) { bestSolved = s; bestDay = { day: d, solved: s }; }
+      }
+      const totalSolved = totalD + totalY;
+      const allMarked = totalD + totalY + totalB;
+      const goalPct = Math.round((totalSolved / monthGoal) * 100);
+      const accPct = allMarked > 0 ? Math.round((totalD / allMarked) * 100) : 0;
+      const pct = (n) => allMarked > 0 ? Math.round((n / allMarked) * 100) : 0;
+      return {
+        year, month, mKey, daysInMonth, dailyGoal, monthGoal,
+        totalSolved, totalD, totalY, totalB, goalPct, accPct,
+        dPct: pct(totalD), yPct: pct(totalY), bPct: pct(totalB),
+        bestDay: bestSolved > 0 ? bestDay : null, bars
+      };
+    }
+
+    function openMonthSummaryModal() {
+      const st = getMonthSummaryStats(calViewYear, calViewMonth);
+      const maxS = Math.max(1, ...st.bars.map(b => b.solved));
+      const bestText = st.bestDay ? (st.bestDay.day + " " + MONTHS_TR[st.month] + " (" + st.bestDay.solved + " soru)") : "Veri yok";
+
+      document.getElementById("dayModalContent").innerHTML = `
+        <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+          <strong style="font-size:16px;">${MONTHS_TR[st.month]} ${st.year} Özeti</strong>
+          <div class="row">
+            <button style="padding:7px 11px; font-size:12px;" onclick="downloadMonthPNG(${st.year}, ${st.month})">PNG İndir</button>
+            <button class="secondary" style="padding:7px 11px; font-size:12px;" onclick="closeDayModal()">Kapat</button>
+          </div>
+        </div>
+        <div class="charts-grid">
+          <div style="background:var(--card-soft); border-radius:16px; padding:10px; text-align:center;">
+            <div class="ring-wrap" style="width:110px; height:110px;">
+              <svg width="110" height="110" viewBox="0 0 132 132">${buildStyledGoalRingSVG(st.totalSolved, st.monthGoal, state.selectedWheel)}</svg>
+              <div class="ring-center" style="font-size:17px;">%${st.goalPct}</div>
+            </div>
+            <div style="font-size:11px; color:var(--muted); font-weight:700;">Aylık Hedef</div>
+          </div>
+          <div style="background:var(--card-soft); border-radius:16px; padding:10px; text-align:center;">
+            <div class="ring-wrap" style="width:110px; height:110px;">
+              <svg width="110" height="110" viewBox="0 0 132 132">${buildRatioRingSVG(st.totalD, st.totalY, st.totalB)}</svg>
+              <div class="ring-center" style="font-size:17px;">%${st.accPct}</div>
+            </div>
+            <div style="font-size:11px; color:var(--muted); font-weight:700;">Dağılım</div>
+          </div>
+        </div>
+        <div class="detail-stats-split">
+          <div>
+            <div style="font-size:11px; color:var(--muted);">Toplam Çözülen</div>
+            <div style="font-size:22px; font-weight:900;">${st.totalSolved}</div>
+            <div style="font-size:11px; color:var(--muted);">Aylık Hedef: ${st.monthGoal}</div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:700; text-align:right;">
+            <div style="color:var(--green);">Doğru: ${st.totalD} (%${st.dPct})</div>
+            <div style="color:var(--red);">Yanlış: ${st.totalY} (%${st.yPct})</div>
+            <div style="color:var(--gray);">Boş: ${st.totalB} (%${st.bPct})</div>
+          </div>
+        </div>
+        <div class="detail-notes-box">
+          <div style="font-size:12px; font-weight:800; margin-bottom:8px;">En Çok Soru Çözülen Gün: ${bestText}</div>
+          <div style="display:flex; align-items:flex-end; gap:2px; height:72px;">
+            ${st.bars.map(b => `<div style="flex:1; height:${Math.max(4, Math.round((b.solved / maxS) * 68))}px; background:var(--accent); border-radius:3px 3px 0 0;"></div>`).join("")}
+          </div>
+        </div>
+      `;
+      document.getElementById("dayModal").classList.add("open");
+    }
+
+    function downloadMonthPNG(year, month) {
+      const st = getMonthSummaryStats(year, month);
+      const accentHex = (COLOR_ITEMS.find(c => c.id === state.selectedColor) || COLOR_ITEMS[0]).hex;
+      const canvas = document.createElement("canvas");
+      canvas.width = 760;
+      canvas.height = 880;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.roundRect(30, 30, canvas.width - 60, canvas.height - 60, 32);
+      ctx.fill();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 30px system-ui, sans-serif";
+      ctx.fillText(MONTHS_TR[month] + " " + year + " • Aylık Özet", 64, 92);
+
+      const drawArc = (cx, cy, r, s, e, col, w) => {
+        ctx.beginPath(); ctx.arc(cx, cy, r, s, e); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.stroke();
+      };
+      drawArc(220, 240, 88, 0, Math.PI * 2, "rgba(148,163,184,0.2)", 24);
+      drawArc(220, 240, 88, -Math.PI / 2, -Math.PI / 2 + Math.min(1, st.totalSolved / st.monthGoal) * Math.PI * 2, accentHex, 24);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 32px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("%" + st.goalPct, 220, 250);
+      ctx.font = "bold 17px system-ui, sans-serif"; ctx.fillStyle = "#94a3b8";
+      ctx.fillText("Aylık Hedef", 220, 365);
+
+      drawArc(540, 240, 88, 0, Math.PI * 2, "rgba(148,163,184,0.2)", 24);
+      const totalCWB = st.totalD + st.totalY + st.totalB;
+      if (totalCWB > 0) {
+        let ang = -Math.PI / 2;
+        for (const p of [{ v: st.totalD, c: "#22c55e" }, { v: st.totalY, c: "#ef4444" }, { v: st.totalB, c: "#64748b" }]) {
+          if (p.v > 0) {
+            const sw = (p.v / totalCWB) * Math.PI * 2;
+            ctx.beginPath(); ctx.arc(540, 240, 88, ang, ang + sw); ctx.strokeStyle = p.c; ctx.lineWidth = 24; ctx.lineCap = "butt"; ctx.stroke();
+            ang += sw;
+          }
+        }
+      }
+      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 32px system-ui, sans-serif";
+      ctx.fillText("%" + st.accPct, 540, 250);
+      ctx.font = "bold 17px system-ui, sans-serif"; ctx.fillStyle = "#94a3b8";
+      ctx.fillText("Dağılım", 540, 365);
+
+      ctx.fillStyle = "rgba(255,255,255,0.05)";
+      ctx.beginPath(); ctx.roundRect(64, 405, canvas.width - 128, 175, 22); ctx.fill();
+
+      ctx.textAlign = "left"; ctx.fillStyle = "#94a3b8"; ctx.font = "bold 18px system-ui, sans-serif";
+      ctx.fillText("Toplam Çözülen", 92, 448);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 42px system-ui, sans-serif";
+      ctx.fillText(String(st.totalSolved), 92, 502);
+      ctx.fillStyle = "#94a3b8"; ctx.font = "17px system-ui, sans-serif";
+      ctx.fillText("Hedef: " + st.monthGoal, 92, 542);
+
+      ctx.textAlign = "right"; ctx.font = "bold 21px system-ui, sans-serif";
+      ctx.fillStyle = "#22c55e"; ctx.fillText("Doğru: " + st.totalD + " (%" + st.dPct + ")", canvas.width - 92, 452);
+      ctx.fillStyle = "#ef4444"; ctx.fillText("Yanlış: " + st.totalY + " (%" + st.yPct + ")", canvas.width - 92, 496);
+      ctx.fillStyle = "#94a3b8"; ctx.fillText("Boş: " + st.totalB + " (%" + st.bPct + ")", canvas.width - 92, 540);
+
+      ctx.textAlign = "left"; ctx.fillStyle = "#f8fafc"; ctx.font = "bold 18px system-ui, sans-serif";
+      const bestLine = st.bestDay ? ("En Çok Çözülen Gün: " + st.bestDay.day + " " + MONTHS_TR[month] + " (" + st.bestDay.solved + " soru)") : "En Çok Çözülen Gün: Veri yok";
+      ctx.fillText(bestLine, 64, 622);
+
+      ctx.fillStyle = "rgba(255,255,255,0.04)";
+      ctx.fillRect(64, 645, canvas.width - 128, 130);
+      const maxS = Math.max(1, ...st.bars.map(b => b.solved));
+      const bw = (canvas.width - 148) / st.bars.length;
+      st.bars.forEach((b, idx) => {
+        const bh = Math.max(3, Math.round((b.solved / maxS) * 108));
+        ctx.fillStyle = b.solved > 0 ? accentHex : "rgba(148,163,184,0.25)";
+        ctx.fillRect(74 + idx * bw, 765 - bh, Math.max(3, bw - 4), bh);
+      });
+
+      ctx.textAlign = "right"; ctx.fillStyle = "#94a3b8"; ctx.font = "600 16px system-ui, sans-serif";
+      ctx.fillText("Soru Sal • Made by DaVinci", canvas.width - 64, 825);
+
+      const b64 = canvas.toDataURL("image/png").split(",")[1] || "";
+      saveUniversalFile("SoruSal-Ozet-" + st.mKey + ".png", b64, null, "image/png");
+    }
+
+    (function patchCleanRuntime() {
+      const origRenderAll = typeof renderAll === "function" ? renderAll : null;
+      if (origRenderAll) {
+        window.renderAll = function() {
+          origRenderAll();
+          document.documentElement.setAttribute("data-color", state.selectedColor || "blue");
+          const wBtn = document.getElementById("widgetDetailBtn");
+          if (wBtn) {
+            const on = state.widgetDetail !== false;
+            wBtn.textContent = on ? "Açık" : "Kapalı";
+            wBtn.style.background = on ? "var(--green)" : "var(--gray)";
+          }
+          const pct = Math.min(100, Math.max(0, Math.round(((getDay().d + getDay().y) / (getGoal() || 100)) * 100)));
+          const solved = (getDay().d || 0) + (getDay().y || 0);
+          const colorObj = (typeof COLOR_ITEMS !== "undefined" ? COLOR_ITEMS.find(c => c.id === state.selectedColor) : null) || { hex: "#2563eb" };
+          const txtColor = state.theme === "light" ? "#0F172A" : "#F8FAFC";
+          try {
             if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetFull === "function") {
-              window.SoruSalNative.updateWidgetFull(pct, solved, goal, isWidgetDetailsOn(), pal.accent, txtColor);
-            } else if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetProgress === "function") {
-              window.SoruSalNative.updateWidgetProgress(pct);
+              window.SoruSalNative.updateWidgetFull(pct, solved, getGoal() || 100, state.widgetDetail !== false, colorObj.hex, txtColor);
+            }
+          } catch (e) {}
+        };
+      }
+      window.exportBackup = function() {
+        const payload = { app: "Soru Sal", version: 4, exportedAt: new Date().toISOString(), ...state };
+        saveUniversalFile("SoruSal-Yedek-" + todayKey() + ".json", null, JSON.stringify(payload, null, 2), "application/json");
+      };
+      window.downloadDayPNG = function(key) {
+        const data = getDay(key);
+        const goal = getGoal(key.slice(0, 7)) || 100;
+        const solved = data.d + data.y;
+        const total = data.d + data.y + data.b;
+        const goalPct = Math.round((solved / goal) * 100);
+        const accPct = total > 0 ? Math.round((data.d / total) * 100) : 0;
+        const pct = (n) => total > 0 ? Math.round((n / total) * 100) : 0;
+        const notes = state.notes[key] || [];
+        const accentHex = ((typeof COLOR_ITEMS !== "undefined" ? COLOR_ITEMS.find(c => c.id === state.selectedColor) : null) || { hex: "#2563eb" }).hex;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = 760;
+        canvas.height = 840 + notes.length * 36;
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.roundRect(30, 30, canvas.width - 60, canvas.height - 60, 32);
+        ctx.fill();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 32px system-ui, sans-serif";
+        ctx.fillText("Soru Sal • " + key, 64, 95);
+
+        const drawArc = (cx, cy, r, start, end, color, width) => {
+          ctx.beginPath(); ctx.arc(cx, cy, r, start, end); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.stroke();
+        };
+
+        drawArc(220, 260, 95, 0, Math.PI * 2, "rgba(148,163,184,0.2)", 26);
+        const baseEnd = -Math.PI / 2 + Math.min(1, solved / goal) * Math.PI * 2;
+        drawArc(220, 260, 95, -Math.PI / 2, baseEnd, accentHex, 26);
+        if (solved > goal) {
+          const goldEnd = -Math.PI / 2 + Math.min(1, (solved - goal) / goal) * Math.PI * 2;
+          drawArc(220, 260, 95, -Math.PI / 2, goldEnd, "#f59e0b", 26);
+        }
+        ctx.fillStyle = "#f8fafc"; ctx.font = "bold 34px system-ui, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("%" + goalPct, 220, 272);
+        ctx.font = "bold 18px system-ui, sans-serif"; ctx.fillStyle = "#94a3b8";
+        ctx.fillText("Hedef", 220, 395);
+
+        drawArc(540, 260, 95, 0, Math.PI * 2, "rgba(148,163,184,0.2)", 26);
+        if (total > 0) {
+          let curAngle = -Math.PI / 2;
+          for (const p of [{ v: data.d, c: "#22c55e" }, { v: data.y, c: "#ef4444" }, { v: data.b, c: "#64748b" }]) {
+            if (p.v > 0) {
+              const sweep = (p.v / total) * Math.PI * 2;
+              ctx.beginPath(); ctx.arc(540, 260, 95, curAngle, curAngle + sweep); ctx.strokeStyle = p.c; ctx.lineWidth = 26; ctx.lineCap = "butt"; ctx.stroke();
+              curAngle += sweep;
             }
           }
+        }
+        ctx.fillStyle = "#f8fafc"; ctx.font = "bold 34px system-ui, sans-serif";
+        ctx.fillText("%" + accPct, 540, 272);
+        ctx.font = "bold 18px system-ui, sans-serif"; ctx.fillStyle = "#94a3b8";
+        ctx.fillText("Oran", 540, 395);
 
-          async function saveFileDirect(fileName, base64Data, textData, mimeType) {
-            try {
-              const fsPlugin = window.Capacitor?.Plugins?.Filesystem;
-              if (fsPlugin) {
-                for (const dir of ["DOCUMENTS", "EXTERNAL_STORAGE", "DATA"]) {
-                  try {
-                    const opts = textData !== null
-                      ? { path: fileName, data: textData, directory: dir, encoding: "utf8", recursive: true }
-                      : { path: fileName, data: base64Data, directory: dir, recursive: true };
-                    await fsPlugin.writeFile(opts);
-                    alert("Kaydedildi (" + dir + "): " + fileName);
-                    return true;
-                  } catch (e) {}
-                }
-              }
-              const blob = textData !== null
-                ? new Blob([textData], { type: mimeType || "application/json" })
-                : new Blob([Uint8Array.from(atob(base64Data), c => c.charCodeAt(0))], { type: mimeType || "image/png" });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = fileName;
-              document.body.appendChild(a);
-              a.click();
-              a.remove();
-              setTimeout(() => URL.revokeObjectURL(url), 1500);
-              alert("Indirildi: " + fileName);
-              return true;
-            } catch (err) {
-              alert("Indirme hatasi: " + (err?.message || err));
-              return false;
-            }
-          }
+        ctx.fillStyle = "rgba(255,255,255,0.05)";
+        ctx.beginPath(); ctx.roundRect(64, 435, canvas.width - 128, 175, 22); ctx.fill();
 
-          function getNowYM() {
-            const d = new Date();
-            return { year: d.getFullYear(), month: d.getMonth() };
-          }
+        ctx.textAlign = "left"; ctx.fillStyle = "#94a3b8"; ctx.font = "bold 18px system-ui, sans-serif";
+        ctx.fillText("Çözülen Soru", 92, 480);
+        ctx.fillStyle = "#f8fafc"; ctx.font = "bold 44px system-ui, sans-serif";
+        ctx.fillText(String(solved), 92, 535);
+        ctx.fillStyle = "#94a3b8"; ctx.font = "18px system-ui, sans-serif";
+        ctx.fillText("Hedef: " + goal, 92, 575);
 
-          function getViewYM() {
-            const now = getNowYM();
-            if (!window.__sorusalYM) window.__sorusalYM = { year: now.year, month: now.month };
-            if (window.__sorusalYM.year > now.year || (window.__sorusalYM.year === now.year && window.__sorusalYM.month > now.month)) {
-              window.__sorusalYM = { year: now.year, month: now.month };
-            }
-            return window.__sorusalYM;
-          }
+        ctx.textAlign = "right"; ctx.font = "bold 22px system-ui, sans-serif";
+        ctx.fillStyle = "#22c55e"; ctx.fillText("Doğru: " + data.d + " (%" + pct(data.d) + ")", canvas.width - 92, 485);
+        ctx.fillStyle = "#ef4444"; ctx.fillText("Yanlış: " + data.y + " (%" + pct(data.y) + ")", canvas.width - 92, 530);
+        ctx.fillStyle = "#94a3b8"; ctx.fillText("Boş: " + data.b + " (%" + pct(data.b) + ")", canvas.width - 92, 575);
 
-          function moveMonth(delta) {
-            const v = getViewYM();
-            const now = getNowYM();
-            let ny = v.year;
-            let nm = v.month + delta;
-            while (nm < 0) { nm += 12; ny -= 1; }
-            while (nm > 11) { nm -= 12; ny += 1; }
-            if (delta > 0 && (ny > now.year || (ny === now.year && nm > now.month))) return;
-            window.__sorusalYM = { year: ny, month: nm };
-            window.__sorusalSummaryOpen = false;
-            renderV5UI();
-          }
+        ctx.textAlign = "left"; ctx.fillStyle = "#f8fafc"; ctx.font = "bold 20px system-ui, sans-serif";
+        ctx.fillText("Günün Notları", 64, 660);
+        ctx.font = "18px system-ui, sans-serif"; ctx.fillStyle = "#cbd5e1";
+        if (notes.length === 0) {
+          ctx.fillText("• Not eklenmemiş.", 64, 698);
+        } else {
+          notes.forEach((n, i) => { ctx.fillText("• " + n, 64, 698 + i * 34); });
+        }
 
-          function getMonthStats(year, month) {
-            const daysCount = new Date(year, month + 1, 0).getDate();
-            const dailyGoal = Math.max(1, Number((typeof state !== "undefined" && (state.dailyGoal || state.goal)) || 100));
-            const monthGoal = dailyGoal * daysCount;
-            const daysMap = (typeof state !== "undefined" && state.days) ? state.days : {};
-            let cSum = 0, wSum = 0, bSum = 0, sSum = 0;
-            let bestDay = null, bestVal = -1;
-            const daily = [];
-
-            for (let d = 1; d <= daysCount; d++) {
-              const key = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
-              const row = daysMap[key] || {};
-              const c = Number(row.correct || 0);
-              const w = Number(row.wrong || 0);
-              const b = Number(row.blank || 0);
-              const s = Number(row.solved ?? (c + w + b)) || 0;
-              cSum += c; wSum += w; bSum += b; sSum += s;
-              daily.push({ day: d, solved: s });
-              if (s > bestVal) { bestVal = s; bestDay = { day: d, solved: s }; }
-            }
-
-            const pct = Math.max(0, Math.min(100, Math.round((sSum / Math.max(1, monthGoal)) * 100)));
-            const cwbTotal = Math.max(1, cSum + wSum + bSum);
-            return {
-              monthGoal, sSum, pct, cSum, wSum, bSum,
-              cPct: Math.round((cSum / cwbTotal) * 100),
-              wPct: Math.round((wSum / cwbTotal) * 100),
-              bPct: Math.round((bSum / cwbTotal) * 100),
-              bestDay: bestVal > 0 ? bestDay : null,
-              daily
-            };
-          }
-
-          function exportMonthSummaryImage() {
-            const v = getViewYM();
-            const st = getMonthStats(v.year, v.month);
-            const pal = applyThemePalette();
-            const isDark = getThemeMode() === "dark";
-            const months = ["Ocak","Subat","Mart","Nisan","Mayis","Haziran","Temmuz","Agustos","Eylul","Ekim","Kasim","Aralik"];
-            const W = 880, H = 560;
-            const canvas = document.createElement("canvas");
-            canvas.width = W; canvas.height = H;
-            const ctx = canvas.getContext("2d");
-
-            ctx.fillStyle = isDark ? "#0b1220" : "#f8fafc";
-            ctx.fillRect(0, 0, W, H);
-            ctx.fillStyle = isDark ? "#111827" : "#ffffff";
-            ctx.fillRect(24, 24, W - 48, H - 48);
-
-            ctx.fillStyle = isDark ? "#f8fafc" : "#0f172a";
-            ctx.font = "700 26px sans-serif";
-            ctx.fillText(months[v.month] + " " + v.year + " Aylik Ozet", 52, 72);
-
-            ctx.fillStyle = "#94a3b8";
-            ctx.font = "600 15px sans-serif";
-            ctx.fillText("Cozulen: " + st.sSum + " / Aylik Hedef: " + st.monthGoal + " (%" + st.pct + ")", 52, 102);
-
-            ctx.fillStyle = pal.correct;
-            ctx.fillText("Dogru: " + st.cSum + " (%" + st.cPct + ")", 52, 155);
-            ctx.fillStyle = pal.wrong;
-            ctx.fillText("Yanlis: " + st.wSum + " (%" + st.wPct + ")", 52, 185);
-            ctx.fillStyle = pal.blank;
-            ctx.fillText("Bos: " + st.bSum + " (%" + st.bPct + ")", 52, 215);
-
-            const bestTxt = st.bestDay ? ("En Cok Cozulen Gun: " + st.bestDay.day + " " + months[v.month] + " (" + st.bestDay.solved + " soru)") : "En Cok Cozulen Gun: Yok";
-            ctx.fillStyle = isDark ? "#e2e8f0" : "#1e293b";
-            ctx.font = "700 15px sans-serif";
-            ctx.fillText(bestTxt, 52, 255);
-
-            const bx0 = 52, by0 = 290, bw0 = W - 104, bh0 = 190;
-            ctx.fillStyle = isDark ? "#0f172a" : "#f1f5f9";
-            ctx.fillRect(bx0, by0, bw0, bh0);
-
-            const maxS = Math.max(1, ...st.daily.map(x => x.solved));
-            const step = bw0 / Math.max(1, st.daily.length);
-            st.daily.forEach((item, idx) => {
-              const h = Math.max(3, Math.round((item.solved / maxS) * (bh0 - 24)));
-              ctx.fillStyle = item.solved > 0 ? pal.accent : "rgba(148,163,184,0.25)";
-              ctx.fillRect(bx0 + idx * step + 2, by0 + bh0 - 10 - h, Math.max(3, step - 4), h);
-            });
-
-            ctx.fillStyle = "#94a3b8";
-            ctx.font = "600 14px sans-serif";
-            ctx.textAlign = "right";
-            ctx.fillText("Soru Sal • Made by DaVinci", W - 52, H - 38);
-            ctx.textAlign = "left";
-
-            const b64 = canvas.toDataURL("image/png").split(",")[1] || "";
-            saveFileDirect("SoruSal-Ozet-" + v.year + "-" + String(v.month + 1).padStart(2, "0") + ".png", b64, null, "image/png");
-          }
-
-          function renderV5UI() {
-            const pal = applyThemePalette();
-            const mode = getThemeMode();
-            const v = getViewYM();
-            const now = getNowYM();
-            const isCurrent = v.year === now.year && v.month === now.month;
-            const months = ["Ocak","Subat","Mart","Nisan","Mayis","Haziran","Temmuz","Agustos","Eylul","Ekim","Kasim","Aralik"];
-
-            let nav = document.getElementById("sorusal-v5-nav");
-            if (!nav) {
-              nav = document.createElement("div");
-              nav.id = "sorusal-v5-nav";
-              nav.className = "month-nav-bar";
-              nav.innerHTML = '<button type="button" id="v5-prev-m" class="month-nav-btn">&lt;</button><div style="display:flex;align-items:center;gap:8px;"><strong id="v5-m-label"></strong><button type="button" id="v5-sum-toggle" style="display:none;padding:6px 10px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;">Ozeti Goster</button></div><button type="button" id="v5-next-m" class="month-nav-btn">&gt;</button>';
-              const anchor = document.querySelector("main") || document.body.firstElementChild;
-              if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(nav, anchor);
-              document.getElementById("v5-prev-m")?.addEventListener("click", () => moveMonth(-1));
-              document.getElementById("v5-next-m")?.addEventListener("click", () => moveMonth(1));
-              document.getElementById("v5-sum-toggle")?.addEventListener("click", () => {
-                window.__sorusalSummaryOpen = !window.__sorusalSummaryOpen;
-                renderV5UI();
-              });
-            }
-
-            const lbl = document.getElementById("v5-m-label");
-            if (lbl) lbl.textContent = months[v.month] + " " + v.year;
-
-            const nextBtn = document.getElementById("v5-next-m");
-            if (nextBtn) {
-              nextBtn.disabled = isCurrent;
-              nextBtn.classList.toggle("is-blocked", isCurrent);
-            }
-
-            const sumBtn = document.getElementById("v5-sum-toggle");
-            if (sumBtn) {
-              sumBtn.style.display = isCurrent ? "none" : "inline-flex";
-              sumBtn.textContent = window.__sorusalSummaryOpen ? "Ozeti Gizle" : "Ozeti Goster";
-            }
-
-            let box = document.getElementById("sorusal-v5-summary");
-            if (!isCurrent && window.__sorusalSummaryOpen) {
-              if (!box) {
-                box = document.createElement("div");
-                box.id = "sorusal-v5-summary";
-                box.className = "month-summary-box";
-                nav.parentNode.insertBefore(box, nav.nextSibling);
-              }
-              const st = getMonthStats(v.year, v.month);
-              const bestStr = st.bestDay ? (st.bestDay.day + " " + months[v.month] + " (" + st.bestDay.solved + " soru)") : "Veri yok";
-              box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong>' + months[v.month] + ' ' + v.year + ' Ozeti</strong><button type="button" id="v5-png-btn" style="padding:6px 10px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;">PNG Indir</button></div>'
-                + '<div style="font-size:13px;margin-bottom:6px;">Hedef Tamamlama: <strong>%' + st.pct + '</strong> (' + st.sSum + ' / ' + st.monthGoal + ')</div>'
-                + '<div style="font-size:13px;color:' + pal.correct + ';">Dogru: ' + st.cSum + ' (%' + st.cPct + ')</div>'
-                + '<div style="font-size:13px;color:' + pal.wrong + ';">Yanlis: ' + st.wSum + ' (%' + st.wPct + ')</div>'
-                + '<div style="font-size:13px;color:' + pal.blank + ';">Bos: ' + st.bSum + ' (%' + st.bPct + ')</div>'
-                + '<div style="font-size:12px;color:var(--muted);margin-top:6px;">En cok soru cozulen gun: <strong>' + bestStr + '</strong></div>';
-              document.getElementById("v5-png-btn")?.addEventListener("click", exportMonthSummaryImage);
-            } else if (box) {
-              box.remove();
-            }
-
-            if (!document.getElementById("sorusal-v5-settings")) {
-              const bar = document.createElement("div");
-              bar.id = "sorusal-v5-settings";
-              bar.style.cssText = "margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;";
-              bar.innerHTML = '<div class="theme-mode-switch"><button type="button" data-m="light" class="' + (mode === "light" ? "active" : "") + '">Acik</button><button type="button" data-m="dark" class="' + (mode === "dark" ? "active" : "") + '">Koyu</button></div>'
-                + '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;"><input type="checkbox" id="v5-widget-chk" ' + (isWidgetDetailsOn() ? "checked" : "") + ' />Widget Detayi (Yuzde ve Soru)</label>';
-              const parent = document.querySelector("main") || document.body;
-              parent.appendChild(bar);
-              bar.querySelectorAll(".theme-mode-switch button").forEach(b => b.addEventListener("click", () => setThemeMode(b.dataset.m)));
-              document.getElementById("v5-widget-chk")?.addEventListener("change", e => setWidgetDetailsOn(e.target.checked));
-            }
-
-            pushWidgetDetails();
-          }
-
-          window.addEventListener("DOMContentLoaded", () => setTimeout(renderV5UI, 50));
-          window.addEventListener("load", renderV5UI);
-          </script>"""
-                  content = content.replace("</body>", script_block + "\n</body>")
+        const b64 = canvas.toDataURL("image/png").split(",")[1] || "";
+        saveUniversalFile("SoruSal-" + key + ".png", b64, null, "image/png");
+      };
+      if (origRenderAll) origRenderAll();
+    })();
+"""
+                  content = content.replace("</script>", helper_js + "\n  </script>", 1)
 
               with open(html_path, "w", encoding="utf-8") as f:
                   f.write(content)
@@ -377,13 +530,13 @@ jobs:
               f.write('<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:id="@android:id/background"><shape android:shape="ring" android:innerRadiusRatio="2.7" android:thicknessRatio="8.0" android:useLevel="false"><solid android:color="#3394A3B8"/></shape></item><item android:id="@android:id/progress"><rotate android:fromDegrees="270" android:toDegrees="270"><shape android:shape="ring" android:innerRadiusRatio="2.7" android:thicknessRatio="8.0" android:useLevel="true"><solid android:color="#2563EB"/></shape></rotate></item></layer-list>')
 
           with open(os.path.join(res_root, "layout", "widget_2x2.xml"), "w", encoding="utf-8") as f:
-              f.write('<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="12dp"><ProgressBar android:id="@+id/widget_ring_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="false" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_ring_drawable"/><LinearLayout android:id="@+id/widget_detail_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center" android:orientation="vertical"><TextView android:id="@+id/widget_pct_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0%" android:textSize="15sp" android:textStyle="bold" android:textColor="#F8FAFC"/><TextView android:id="@+id/widget_solved_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 soru" android:textSize="11sp" android:textColor="#94A3B8"/></LinearLayout></FrameLayout>')
+              f.write('<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="12dp"><ProgressBar android:id="@+id/widget_ring_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="false" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_ring_drawable"/><LinearLayout android:id="@+id/widget_detail_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center" android:orientation="vertical"><TextView android:id="@+id/widget_pct_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="%0" android:textSize="15sp" android:textStyle="bold" android:textColor="#F8FAFC"/><TextView android:id="@+id/widget_solved_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 soru" android:textSize="11sp" android:textColor="#94A3B8"/></LinearLayout></FrameLayout>')
 
           with open(os.path.join(res_root, "xml", "widget_2x2_info.xml"), "w", encoding="utf-8") as f:
               f.write('<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="2" android:targetCellHeight="2" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_2x2" android:resizeMode="none" android:widgetCategory="home_screen" android:description="@string/widget_2x2_desc"/>')
 
           with open(os.path.join(res_root, "values", "strings_widget.xml"), "w", encoding="utf-8") as f:
-              f.write('<resources><string name="widget_2x2_desc">Gunluk soru hedefi halka gostergesi</string></resources>')
+              f.write('<resources><string name="widget_2x2_desc">Günlük soru hedefi halka göstergesi</string></resources>')
 
           java_dir = "android/app/src/main/java/com/sorusal/mobil"
           os.makedirs(java_dir, exist_ok=True)
@@ -417,7 +570,7 @@ jobs:
 
                   if (showDetails) {
                       views.setViewVisibility(R.id.widget_detail_box, View.VISIBLE);
-                      views.setTextViewText(R.id.widget_pct_text, pct + "%");
+                      views.setTextViewText(R.id.widget_pct_text, "%" + pct);
                       views.setTextViewText(R.id.widget_solved_text, solved + " soru");
                       try {
                           views.setTextColor(R.id.widget_pct_text, Color.parseColor(textColor));
