@@ -17,18 +17,18 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: "20"
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: "temurin"
+          java-version: "17"
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund --loglevel=info
@@ -40,804 +40,355 @@ jobs:
             npx cap add android
           fi
 
-      - name: Sync web assets and resources
+      - name: Update web assets and widget resources
         run: |
           python3 - << 'PYEOF'
           import os
+          import xml.etree.ElementTree as ET
 
           html_path = "www/index.html"
           if os.path.exists(html_path):
               with open(html_path, "r", encoding="utf-8") as f:
                   content = f.read()
 
-              extra_css = """
-    <style id="sorusal-v5-styles">
-      :root {
-        --accent: #2563eb;
-        --accent-2: #60a5fa;
-        --accent-soft: rgba(37, 99, 235, 0.14);
-      }
-      body[data-theme-mode="dark"] {
-        --bg: #0b1220;
-        --card: #111827;
-        --card-2: #1f2937;
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --border: rgba(148, 163, 184, 0.18);
-      }
-      body[data-theme-mode="light"] {
-        --bg: #f8fafc;
-        --card: #ffffff;
-        --card-2: #f1f5f9;
-        --text: #0f172a;
-        --muted: #64748b;
-        --border: rgba(15, 23, 42, 0.12);
-      }
-      body, .card, .modal-card, .drawer, button, input, select {
-        transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease;
-      }
-      .month-nav-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin: 10px 0;
-      }
-      .month-nav-btn {
-        width: 38px;
-        height: 38px;
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        background: var(--card-2);
-        color: var(--text);
-        font-weight: 700;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .month-nav-btn:disabled,
-      .month-nav-btn.is-blocked {
-        opacity: 0.35;
-        background: rgba(15, 23, 42, 0.45);
-        color: var(--muted);
-        cursor: not-allowed;
-      }
-      .month-summary-box {
-        margin-top: 12px;
-        padding: 14px;
-        border-radius: 16px;
-        background: var(--card);
-        border: 1px solid var(--border);
-      }
-      .month-summary-split {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-        align-items: center;
-      }
-      @media (max-width: 520px) {
-        .month-summary-split {
-          grid-template-columns: 1fr;
-        }
-      }
-      .mini-bars {
-        display: flex;
-        align-items: flex-end;
-        gap: 3px;
-        height: 84px;
-        padding-top: 10px;
-      }
-      .mini-bar-col {
-        flex: 1;
-        min-width: 4px;
-        border-radius: 4px 4px 0 0;
-        background: var(--accent);
-        opacity: 0.85;
-      }
-      .theme-mode-switch {
-        display: inline-flex;
-        border-radius: 10px;
-        overflow: hidden;
-        border: 1px solid var(--border);
-      }
-      .theme-mode-switch button {
-        border: 0;
-        padding: 6px 12px;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-        background: var(--card-2);
-        color: var(--text);
-      }
-      .theme-mode-switch button.active {
-        background: var(--accent);
-        color: #ffffff;
-      }
-    </style>
-"""
               if "sorusal-v5-styles" not in content:
-                  content = content.replace("</head>", extra_css + "\n</head>")
+                  style_block = (
+                      '<style id="sorusal-v5-styles">'
+                      ':root{--accent:#2563eb;--accent-2:#60a5fa}'
+                      'body[data-theme-mode="dark"]{--bg:#0b1220;--card:#111827;--card-2:#1f2937;--text:#f8fafc;--muted:#94a3b8;--border:rgba(148,163,184,0.18)}'
+                      'body[data-theme-mode="light"]{--bg:#f8fafc;--card:#ffffff;--card-2:#f1f5f9;--text:#0f172a;--muted:#64748b;--border:rgba(15,23,42,0.12)}'
+                      '.month-nav-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}'
+                      '.month-nav-btn{width:38px;height:38px;border-radius:12px;border:1px solid var(--border);background:var(--card-2);color:var(--text);font-weight:700;cursor:pointer}'
+                      '.month-nav-btn:disabled,.month-nav-btn.is-blocked{opacity:0.35;cursor:not-allowed}'
+                      '.month-summary-box{margin-top:12px;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--border)}'
+                      '.theme-mode-switch{display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid var(--border)}'
+                      '.theme-mode-switch button{border:0;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;background:var(--card-2);color:var(--text)}'
+                      '.theme-mode-switch button.active{background:var(--accent);color:#fff}'
+                      '</style>'
+                  )
+                  content = content.replace("</head>", style_block + "\n</head>")
 
-              js_pack = """
-    const COLOR_THEMES = {
-      ocean: { name: "Okyanus Mavisi", accent: "#2563eb", accent2: "#60a5fa", correct: "#10b981", wrong: "#ef4444", blank: "#94a3b8", xpReq: 0 },
-      emerald: { name: "Zümrüt Orman", accent: "#059669", accent2: "#34d399", correct: "#16a34a", wrong: "#f97316", blank: "#94a3b8", xpReq: 150 },
-      sunset: { name: "Gün Batımı", accent: "#ea580c", accent2: "#fb923c", correct: "#22c55e", wrong: "#e11d48", blank: "#a1a1aa", xpReq: 350 },
-      royal: { name: "Kraliyet Moru", accent: "#7c3aed", accent2: "#a78bfa", correct: "#10b981", wrong: "#f43f5e", blank: "#94a3b8", xpReq: 600 },
-      rose: { name: "Gül Kuvars", accent: "#db2777", accent2: "#f472b6", correct: "#14b8a6", wrong: "#dc2626", blank: "#94a3b8", xpReq: 900 }
-    };
+              if "sorusal-v5-script" not in content:
+                  script_block = """<script id="sorusal-v5-script">
+          const COLOR_THEMES = {
+            ocean: { name: "Okyanus Mavisi", accent: "#2563eb", accent2: "#60a5fa", correct: "#10b981", wrong: "#ef4444", blank: "#94a3b8" },
+            emerald: { name: "Zumrut Orman", accent: "#059669", accent2: "#34d399", correct: "#16a34a", wrong: "#f97316", blank: "#94a3b8" },
+            sunset: { name: "Gun Batimi", accent: "#ea580c", accent2: "#fb923c", correct: "#22c55e", wrong: "#e11d48", blank: "#a1a1aa" },
+            royal: { name: "Kraliyet Moru", accent: "#7c3aed", accent2: "#a78bfa", correct: "#10b981", wrong: "#f43f5e", blank: "#94a3b8" },
+            rose: { name: "Gul Kuvars", accent: "#db2777", accent2: "#f472b6", correct: "#14b8a6", wrong: "#dc2626", blank: "#94a3b8" }
+          };
 
-    function getThemeMode() {
-      const saved = localStorage.getItem("sorusal_theme_mode");
-      if (saved === "light" || saved === "dark") return saved;
-      return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-    }
+          function getThemeMode() {
+            const saved = localStorage.getItem("sorusal_theme_mode");
+            return (saved === "light" || saved === "dark") ? saved : "dark";
+          }
 
-    function setThemeMode(mode) {
-      const m = mode === "light" ? "light" : "dark";
-      localStorage.setItem("sorusal_theme_mode", m);
-      document.body.setAttribute("data-theme-mode", m);
-      document.querySelectorAll(".theme-mode-switch button").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.mode === m);
-      });
-      if (typeof renderAll === "function") renderAll();
-    }
+          function setThemeMode(mode) {
+            const m = mode === "light" ? "light" : "dark";
+            localStorage.setItem("sorusal_theme_mode", m);
+            document.body.setAttribute("data-theme-mode", m);
+            renderV5UI();
+          }
 
-    function applyFullTheme() {
-      const mode = getThemeMode();
-      document.body.setAttribute("data-theme-mode", mode);
-      const selectedKey = (typeof state !== "undefined" && state.themeKey && COLOR_THEMES[state.themeKey])
-        ? state.themeKey
-        : (localStorage.getItem("sorusal_color_theme") || "ocean");
-      const pal = COLOR_THEMES[selectedKey] || COLOR_THEMES.ocean;
-      document.documentElement.style.setProperty("--accent", pal.accent);
-      document.documentElement.style.setProperty("--accent-2", pal.accent2);
-      if (typeof state !== "undefined") {
-        state.themeKey = selectedKey;
-        state.themeMode = mode;
-      }
-      return pal;
-    }
+          function applyThemePalette() {
+            const mode = getThemeMode();
+            document.body.setAttribute("data-theme-mode", mode);
+            const tKey = (typeof state !== "undefined" && state.themeKey && COLOR_THEMES[state.themeKey])
+              ? state.themeKey
+              : (localStorage.getItem("sorusal_color_theme") || "ocean");
+            const pal = COLOR_THEMES[tKey] || COLOR_THEMES.ocean;
+            document.documentElement.style.setProperty("--accent", pal.accent);
+            document.documentElement.style.setProperty("--accent-2", pal.accent2);
+            return pal;
+          }
 
-    function isWidgetDetailEnabled() {
-      if (typeof state !== "undefined" && typeof state.widgetShowDetails === "boolean") {
-        return state.widgetShowDetails;
-      }
-      return localStorage.getItem("sorusal_widget_details") !== "false";
-    }
+          function isWidgetDetailsOn() {
+            if (typeof state !== "undefined" && typeof state.widgetShowDetails === "boolean") {
+              return state.widgetShowDetails;
+            }
+            return localStorage.getItem("sorusal_widget_details") !== "false";
+          }
 
-    function setWidgetDetailEnabled(enabled) {
-      const val = Boolean(enabled);
-      localStorage.setItem("sorusal_widget_details", String(val));
-      if (typeof state !== "undefined") {
-        state.widgetShowDetails = val;
-        if (typeof saveState === "function") saveState();
-      }
-      syncWidgetState();
-    }
+          function setWidgetDetailsOn(val) {
+            const flag = Boolean(val);
+            localStorage.setItem("sorusal_widget_details", String(flag));
+            if (typeof state !== "undefined") {
+              state.widgetShowDetails = flag;
+              if (typeof saveState === "function") saveState();
+            }
+            pushWidgetDetails();
+          }
 
-    function syncWidgetState() {
-      const dailyGoal = Math.max(1, Number((typeof state !== "undefined" && (state.dailyGoal || state.goal)) || 100));
-      const tKey = typeof todayKey === "function" ? todayKey() : new Date().toISOString().slice(0, 10);
-      const dayData = (typeof state !== "undefined" && state.days && state.days[tKey]) ? state.days[tKey] : {};
-      const solved = Number(dayData.solved ?? ((Number(dayData.correct || 0) + Number(dayData.wrong || 0) + Number(dayData.blank || 0)))) || 0;
-      const pct = Math.max(0, Math.min(100, Math.round((solved / dailyGoal) * 100)));
-      const showDetails = isWidgetDetailEnabled();
-      const pal = applyFullTheme();
-      const mode = getThemeMode();
-      const bgHex = mode === "light" ? "#FFFFFF" : "#111827";
-      const txtHex = mode === "light" ? "#0F172A" : "#F8FAFC";
-
-      if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetFull === "function") {
-        window.SoruSalNative.updateWidgetFull(pct, solved, dailyGoal, showDetails, pal.accent, bgHex, txtHex);
-      } else if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetProgress === "function") {
-        window.SoruSalNative.updateWidgetProgress(pct);
-      }
-    }
-
-    async function saveBinaryOrTextFile(fileName, base64Data, textData, mimeType) {
-      try {
-        const fsPlugin = window.Capacitor?.Plugins?.Filesystem;
-        if (fsPlugin) {
-          const directories = ["DOCUMENTS", "EXTERNAL_STORAGE", "DATA"];
-          for (const dir of directories) {
-            try {
-              const opts = textData !== null
-                ? { path: fileName, data: textData, directory: dir, encoding: "utf8", recursive: true }
-                : { path: fileName, data: base64Data, directory: dir, recursive: true };
-              await fsPlugin.writeFile(opts);
-              alert("İndirildi (" + dir + "): " + fileName);
-              return true;
-            } catch (e) {
-              // sıradaki dizini dene
+          function pushWidgetDetails() {
+            const goal = Math.max(1, Number((typeof state !== "undefined" && (state.dailyGoal || state.goal)) || 100));
+            const tKey = typeof todayKey === "function" ? todayKey() : new Date().toISOString().slice(0, 10);
+            const dayObj = (typeof state !== "undefined" && state.days && state.days[tKey]) ? state.days[tKey] : {};
+            const solved = Number(dayObj.solved ?? ((Number(dayObj.correct || 0) + Number(dayObj.wrong || 0) + Number(dayObj.blank || 0)))) || 0;
+            const pct = Math.max(0, Math.min(100, Math.round((solved / goal) * 100)));
+            const pal = applyThemePalette();
+            const txtColor = getThemeMode() === "light" ? "#0F172A" : "#F8FAFC";
+            if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetFull === "function") {
+              window.SoruSalNative.updateWidgetFull(pct, solved, goal, isWidgetDetailsOn(), pal.accent, txtColor);
+            } else if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetProgress === "function") {
+              window.SoruSalNative.updateWidgetProgress(pct);
             }
           }
-        }
 
-        const blob = textData !== null
-          ? new Blob([textData], { type: mimeType || "application/json" })
-          : new Blob([Uint8Array.from(atob(base64Data), c => c.charCodeAt(0))], { type: mimeType || "image/png" });
+          async function saveFileDirect(fileName, base64Data, textData, mimeType) {
+            try {
+              const fsPlugin = window.Capacitor?.Plugins?.Filesystem;
+              if (fsPlugin) {
+                for (const dir of ["DOCUMENTS", "EXTERNAL_STORAGE", "DATA"]) {
+                  try {
+                    const opts = textData !== null
+                      ? { path: fileName, data: textData, directory: dir, encoding: "utf8", recursive: true }
+                      : { path: fileName, data: base64Data, directory: dir, recursive: true };
+                    await fsPlugin.writeFile(opts);
+                    alert("Kaydedildi (" + dir + "): " + fileName);
+                    return true;
+                  } catch (e) {}
+                }
+              }
+              const blob = textData !== null
+                ? new Blob([textData], { type: mimeType || "application/json" })
+                : new Blob([Uint8Array.from(atob(base64Data), c => c.charCodeAt(0))], { type: mimeType || "image/png" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = fileName;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1500);
+              alert("Indirildi: " + fileName);
+              return true;
+            } catch (err) {
+              alert("Indirme hatasi: " + (err?.message || err));
+              return false;
+            }
+          }
 
-        const sharePlugin = window.Capacitor?.Plugins?.Share;
-        if (sharePlugin && textData !== null && navigator.share) {
-          try {
-            await navigator.share({ title: fileName, text: textData });
-            return true;
-          } catch (e) {}
-        }
+          function getNowYM() {
+            const d = new Date();
+            return { year: d.getFullYear(), month: d.getMonth() };
+          }
 
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.style.display = "none";
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-        alert("İndirme başlatıldı: " + fileName);
-        return true;
-      } catch (err) {
-        alert("İndirme sırasında hata oluştu: " + (err?.message || err));
-        return false;
-      }
-    }
+          function getViewYM() {
+            const now = getNowYM();
+            if (!window.__sorusalYM) window.__sorusalYM = { year: now.year, month: now.month };
+            if (window.__sorusalYM.year > now.year || (window.__sorusalYM.year === now.year && window.__sorusalYM.month > now.month)) {
+              window.__sorusalYM = { year: now.year, month: now.month };
+            }
+            return window.__sorusalYM;
+          }
 
-    function getCurrentYearMonth() {
-      const now = new Date();
-      return { year: now.getFullYear(), month: now.getMonth() };
-    }
+          function moveMonth(delta) {
+            const v = getViewYM();
+            const now = getNowYM();
+            let ny = v.year;
+            let nm = v.month + delta;
+            while (nm < 0) { nm += 12; ny -= 1; }
+            while (nm > 11) { nm -= 12; ny += 1; }
+            if (delta > 0 && (ny > now.year || (ny === now.year && nm > now.month))) return;
+            window.__sorusalYM = { year: ny, month: nm };
+            window.__sorusalSummaryOpen = false;
+            renderV5UI();
+          }
 
-    function getActiveViewYM() {
-      const cur = getCurrentYearMonth();
-      if (typeof window.__viewYM !== "object" || !window.__viewYM) {
-        window.__viewYM = { year: cur.year, month: cur.month };
-      }
-      if (window.__viewYM.year > cur.year || (window.__viewYM.year === cur.year && window.__viewYM.month > cur.month)) {
-        window.__viewYM = { year: cur.year, month: cur.month };
-      }
-      return window.__viewYM;
-    }
+          function getMonthStats(year, month) {
+            const daysCount = new Date(year, month + 1, 0).getDate();
+            const dailyGoal = Math.max(1, Number((typeof state !== "undefined" && (state.dailyGoal || state.goal)) || 100));
+            const monthGoal = dailyGoal * daysCount;
+            const daysMap = (typeof state !== "undefined" && state.days) ? state.days : {};
+            let cSum = 0, wSum = 0, bSum = 0, sSum = 0;
+            let bestDay = null, bestVal = -1;
+            const daily = [];
 
-    function isCurrentMonthActive() {
-      const v = getActiveViewYM();
-      const c = getCurrentYearMonth();
-      return v.year === c.year && v.month === c.month;
-    }
+            for (let d = 1; d <= daysCount; d++) {
+              const key = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+              const row = daysMap[key] || {};
+              const c = Number(row.correct || 0);
+              const w = Number(row.wrong || 0);
+              const b = Number(row.blank || 0);
+              const s = Number(row.solved ?? (c + w + b)) || 0;
+              cSum += c; wSum += w; bSum += b; sSum += s;
+              daily.push({ day: d, solved: s });
+              if (s > bestVal) { bestVal = s; bestDay = { day: d, solved: s }; }
+            }
 
-    function stepMonth(delta) {
-      const v = getActiveViewYM();
-      const c = getCurrentYearMonth();
-      let ny = v.year;
-      let nm = v.month + delta;
-      while (nm < 0) { nm += 12; ny -= 1; }
-      while (nm > 11) { nm -= 12; ny += 1; }
+            const pct = Math.max(0, Math.min(100, Math.round((sSum / Math.max(1, monthGoal)) * 100)));
+            const cwbTotal = Math.max(1, cSum + wSum + bSum);
+            return {
+              monthGoal, sSum, pct, cSum, wSum, bSum,
+              cPct: Math.round((cSum / cwbTotal) * 100),
+              wPct: Math.round((wSum / cwbTotal) * 100),
+              bPct: Math.round((bSum / cwbTotal) * 100),
+              bestDay: bestVal > 0 ? bestDay : null,
+              daily
+            };
+          }
 
-      if (delta > 0 && (ny > c.year || (ny === c.year && nm > c.month))) {
-        return;
-      }
-      window.__viewYM = { year: ny, month: nm };
-      window.__monthSummaryOpen = false;
-      if (typeof renderAll === "function") renderAll();
-    }
+          function exportMonthSummaryImage() {
+            const v = getViewYM();
+            const st = getMonthStats(v.year, v.month);
+            const pal = applyThemePalette();
+            const isDark = getThemeMode() === "dark";
+            const months = ["Ocak","Subat","Mart","Nisan","Mayis","Haziran","Temmuz","Agustos","Eylul","Ekim","Kasim","Aralik"];
+            const W = 880, H = 560;
+            const canvas = document.createElement("canvas");
+            canvas.width = W; canvas.height = H;
+            const ctx = canvas.getContext("2d");
 
-    function computeMonthStats(year, month) {
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const dailyGoal = Math.max(1, Number((typeof state !== "undefined" && (state.dailyGoal || state.goal)) || 100));
-      const monthlyTarget = dailyGoal * daysInMonth;
-      const allDays = (typeof state !== "undefined" && state.days) ? state.days : {};
+            ctx.fillStyle = isDark ? "#0b1220" : "#f8fafc";
+            ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = isDark ? "#111827" : "#ffffff";
+            ctx.fillRect(24, 24, W - 48, H - 48);
 
-      let totalCorrect = 0, totalWrong = 0, totalBlank = 0, totalSolved = 0;
-      let bestDay = null, bestSolved = -1;
-      const perDay = [];
+            ctx.fillStyle = isDark ? "#f8fafc" : "#0f172a";
+            ctx.font = "700 26px sans-serif";
+            ctx.fillText(months[v.month] + " " + v.year + " Aylik Ozet", 52, 72);
 
-      for (let d = 1; d <= daysInMonth; d++) {
-        const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-        const entry = allDays[key] || {};
-        const c = Number(entry.correct || 0);
-        const w = Number(entry.wrong || 0);
-        const b = Number(entry.blank || 0);
-        const s = Number(entry.solved ?? (c + w + b)) || 0;
-        totalCorrect += c;
-        totalWrong += w;
-        totalBlank += b;
-        totalSolved += s;
-        perDay.push({ day: d, key, solved: s, correct: c, wrong: w, blank: b });
-        if (s > bestSolved) {
-          bestSolved = s;
-          bestDay = { day: d, key, solved: s };
-        }
-      }
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "600 15px sans-serif";
+            ctx.fillText("Cozulen: " + st.sSum + " / Aylik Hedef: " + st.monthGoal + " (%" + st.pct + ")", 52, 102);
 
-      const ringPct = Math.max(0, Math.min(100, Math.round((totalSolved / Math.max(1, monthlyTarget)) * 100)));
-      const totalCWB = Math.max(1, totalCorrect + totalWrong + totalBlank);
-      return {
-        daysInMonth,
-        dailyGoal,
-        monthlyTarget,
-        totalSolved,
-        ringPct,
-        totalCorrect,
-        totalWrong,
-        totalBlank,
-        correctPct: Math.round((totalCorrect / totalCWB) * 100),
-        wrongPct: Math.round((totalWrong / totalCWB) * 100),
-        blankPct: Math.max(0, 100 - Math.round((totalCorrect / totalCWB) * 100) - Math.round((totalWrong / totalCWB) * 100)),
-        bestDay: bestSolved > 0 ? bestDay : null,
-        perDay
-      };
-    }
+            ctx.fillStyle = pal.correct;
+            ctx.fillText("Dogru: " + st.cSum + " (%" + st.cPct + ")", 52, 155);
+            ctx.fillStyle = pal.wrong;
+            ctx.fillText("Yanlis: " + st.wSum + " (%" + st.wPct + ")", 52, 185);
+            ctx.fillStyle = pal.blank;
+            ctx.fillText("Bos: " + st.bSum + " (%" + st.bPct + ")", 52, 215);
 
-    function drawRingCanvas(canvas, pct, accentColor, trackColor, textColor, labelTop, labelSub) {
-      if (!canvas) return;
-      const size = Math.min(canvas.width || 160, canvas.height || 160);
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      const cx = size / 2;
-      const cy = size / 2;
-      const lw = Math.max(10, Math.round(size * 0.11));
-      const r = (size / 2) - lw - 4;
+            const bestTxt = st.bestDay ? ("En Cok Cozulen Gun: " + st.bestDay.day + " " + months[v.month] + " (" + st.bestDay.solved + " soru)") : "En Cok Cozulen Gun: Yok";
+            ctx.fillStyle = isDark ? "#e2e8f0" : "#1e293b";
+            ctx.font = "700 15px sans-serif";
+            ctx.fillText(bestTxt, 52, 255);
 
-      ctx.clearRect(0, 0, size, size);
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.strokeStyle = trackColor;
-      ctx.lineWidth = lw;
-      ctx.stroke();
+            const bx0 = 52, by0 = 290, bw0 = W - 104, bh0 = 190;
+            ctx.fillStyle = isDark ? "#0f172a" : "#f1f5f9";
+            ctx.fillRect(bx0, by0, bw0, bh0);
 
-      const clamped = Math.max(0, Math.min(100, pct));
-      if (clamped > 0) {
-        const startAngle = -Math.PI / 2;
-        const endAngle = startAngle + (Math.PI * 2 * (clamped / 100));
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, startAngle, endAngle);
-        ctx.strokeStyle = accentColor;
-        ctx.lineWidth = lw;
-        ctx.lineCap = "round";
-        ctx.stroke();
-      }
+            const maxS = Math.max(1, ...st.daily.map(x => x.solved));
+            const step = bw0 / Math.max(1, st.daily.length);
+            st.daily.forEach((item, idx) => {
+              const h = Math.max(3, Math.round((item.solved / maxS) * (bh0 - 24)));
+              ctx.fillStyle = item.solved > 0 ? pal.accent : "rgba(148,163,184,0.25)";
+              ctx.fillRect(bx0 + idx * step + 2, by0 + bh0 - 10 - h, Math.max(3, step - 4), h);
+            });
 
-      ctx.fillStyle = textColor;
-      ctx.font = `700 ${Math.round(size * 0.17)}px system-ui, -apple-system, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(labelTop || `${clamped}%`, cx, cy - (labelSub ? 6 : 0));
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "600 14px sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillText("Soru Sal • Made by DaVinci", W - 52, H - 38);
+            ctx.textAlign = "left";
 
-      if (labelSub) {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = `600 ${Math.round(size * 0.095)}px system-ui, -apple-system, sans-serif`;
-        ctx.fillText(labelSub, cx, cy + Math.round(size * 0.12));
-      }
-    }
+            const b64 = canvas.toDataURL("image/png").split(",")[1] || "";
+            saveFileDirect("SoruSal-Ozet-" + v.year + "-" + String(v.month + 1).padStart(2, "0") + ".png", b64, null, "image/png");
+          }
 
-    function drawCwbDonutCanvas(canvas, stats, pal, textColor, trackColor) {
-      if (!canvas) return;
-      const size = Math.min(canvas.width || 140, canvas.height || 140);
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      const cx = size / 2;
-      const cy = size / 2;
-      const lw = Math.max(10, Math.round(size * 0.13));
-      const r = (size / 2) - lw - 4;
-      const sum = stats.totalCorrect + stats.totalWrong + stats.totalBlank;
+          function renderV5UI() {
+            const pal = applyThemePalette();
+            const mode = getThemeMode();
+            const v = getViewYM();
+            const now = getNowYM();
+            const isCurrent = v.year === now.year && v.month === now.month;
+            const months = ["Ocak","Subat","Mart","Nisan","Mayis","Haziran","Temmuz","Agustos","Eylul","Ekim","Kasim","Aralik"];
 
-      ctx.clearRect(0, 0, size, size);
-      if (sum <= 0) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.strokeStyle = trackColor;
-        ctx.lineWidth = lw;
-        ctx.stroke();
-        return;
-      }
+            let nav = document.getElementById("sorusal-v5-nav");
+            if (!nav) {
+              nav = document.createElement("div");
+              nav.id = "sorusal-v5-nav";
+              nav.className = "month-nav-bar";
+              nav.innerHTML = '<button type="button" id="v5-prev-m" class="month-nav-btn">&lt;</button><div style="display:flex;align-items:center;gap:8px;"><strong id="v5-m-label"></strong><button type="button" id="v5-sum-toggle" style="display:none;padding:6px 10px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;">Ozeti Goster</button></div><button type="button" id="v5-next-m" class="month-nav-btn">&gt;</button>';
+              const anchor = document.querySelector("main") || document.body.firstElementChild;
+              if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(nav, anchor);
+              document.getElementById("v5-prev-m")?.addEventListener("click", () => moveMonth(-1));
+              document.getElementById("v5-next-m")?.addEventListener("click", () => moveMonth(1));
+              document.getElementById("v5-sum-toggle")?.addEventListener("click", () => {
+                window.__sorusalSummaryOpen = !window.__sorusalSummaryOpen;
+                renderV5UI();
+              });
+            }
 
-      const segments = [
-        { val: stats.totalCorrect, color: pal.correct },
-        { val: stats.totalWrong, color: pal.wrong },
-        { val: stats.totalBlank, color: pal.blank }
-      ];
-      let angle = -Math.PI / 2;
-      for (const seg of segments) {
-        if (seg.val <= 0) continue;
-        const sweep = (seg.val / sum) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, angle, angle + sweep);
-        ctx.strokeStyle = seg.color;
-        ctx.lineWidth = lw;
-        ctx.stroke();
-        angle += sweep;
-      }
+            const lbl = document.getElementById("v5-m-label");
+            if (lbl) lbl.textContent = months[v.month] + " " + v.year;
 
-      ctx.fillStyle = textColor;
-      ctx.font = `700 ${Math.round(size * 0.15)}px system-ui, -apple-system, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(sum), cx, cy - 5);
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = `600 ${Math.round(size * 0.09)}px system-ui, -apple-system, sans-serif`;
-      ctx.fillText("TOPLAM", cx, cy + 12);
-    }
+            const nextBtn = document.getElementById("v5-next-m");
+            if (nextBtn) {
+              nextBtn.disabled = isCurrent;
+              nextBtn.classList.toggle("is-blocked", isCurrent);
+            }
 
-    function downloadMonthSummaryPNG() {
-      const v = getActiveViewYM();
-      const stats = computeMonthStats(v.year, v.month);
-      const pal = applyFullTheme();
-      const mode = getThemeMode();
-      const monthNames = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
-      const titleText = `${monthNames[v.month]} ${v.year} Aylık Özet`;
+            const sumBtn = document.getElementById("v5-sum-toggle");
+            if (sumBtn) {
+              sumBtn.style.display = isCurrent ? "none" : "inline-flex";
+              sumBtn.textContent = window.__sorusalSummaryOpen ? "Ozeti Gizle" : "Ozeti Goster";
+            }
 
-      const W = 900, H = 620;
-      const c = document.createElement("canvas");
-      c.width = W;
-      c.height = H;
-      const ctx = c.getContext("2d");
+            let box = document.getElementById("sorusal-v5-summary");
+            if (!isCurrent && window.__sorusalSummaryOpen) {
+              if (!box) {
+                box = document.createElement("div");
+                box.id = "sorusal-v5-summary";
+                box.className = "month-summary-box";
+                nav.parentNode.insertBefore(box, nav.nextSibling);
+              }
+              const st = getMonthStats(v.year, v.month);
+              const bestStr = st.bestDay ? (st.bestDay.day + " " + months[v.month] + " (" + st.bestDay.solved + " soru)") : "Veri yok";
+              box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong>' + months[v.month] + ' ' + v.year + ' Ozeti</strong><button type="button" id="v5-png-btn" style="padding:6px 10px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;">PNG Indir</button></div>'
+                + '<div style="font-size:13px;margin-bottom:6px;">Hedef Tamamlama: <strong>%' + st.pct + '</strong> (' + st.sSum + ' / ' + st.monthGoal + ')</div>'
+                + '<div style="font-size:13px;color:' + pal.correct + ';">Dogru: ' + st.cSum + ' (%' + st.cPct + ')</div>'
+                + '<div style="font-size:13px;color:' + pal.wrong + ';">Yanlis: ' + st.wSum + ' (%' + st.wPct + ')</div>'
+                + '<div style="font-size:13px;color:' + pal.blank + ';">Bos: ' + st.bSum + ' (%' + st.bPct + ')</div>'
+                + '<div style="font-size:12px;color:var(--muted);margin-top:6px;">En cok soru cozulen gun: <strong>' + bestStr + '</strong></div>';
+              document.getElementById("v5-png-btn")?.addEventListener("click", exportMonthSummaryImage);
+            } else if (box) {
+              box.remove();
+            }
 
-      const isDark = mode === "dark";
-      ctx.fillStyle = isDark ? "#0b1220" : "#f8fafc";
-      ctx.fillRect(0, 0, W, H);
+            if (!document.getElementById("sorusal-v5-settings")) {
+              const bar = document.createElement("div");
+              bar.id = "sorusal-v5-settings";
+              bar.style.cssText = "margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;";
+              bar.innerHTML = '<div class="theme-mode-switch"><button type="button" data-m="light" class="' + (mode === "light" ? "active" : "") + '">Acik</button><button type="button" data-m="dark" class="' + (mode === "dark" ? "active" : "") + '">Koyu</button></div>'
+                + '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;"><input type="checkbox" id="v5-widget-chk" ' + (isWidgetDetailsOn() ? "checked" : "") + ' />Widget Detayi (Yuzde ve Soru)</label>';
+              const parent = document.querySelector("main") || document.body;
+              parent.appendChild(bar);
+              bar.querySelectorAll(".theme-mode-switch button").forEach(b => b.addEventListener("click", () => setThemeMode(b.dataset.m)));
+              document.getElementById("v5-widget-chk")?.addEventListener("change", e => setWidgetDetailsOn(e.target.checked));
+            }
 
-      ctx.fillStyle = isDark ? "#111827" : "#ffffff";
-      ctx.fillRect(28, 28, W - 56, H - 56);
+            pushWidgetDetails();
+          }
 
-      ctx.fillStyle = isDark ? "#f8fafc" : "#0f172a";
-      ctx.font = "700 28px system-ui, -apple-system, sans-serif";
-      ctx.fillText(titleText, 56, 76);
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "600 16px system-ui, -apple-system, sans-serif";
-      ctx.fillText(`Toplam Çözülen: ${stats.totalSolved} / Hedef: ${stats.monthlyTarget}`, 56, 106);
-
-      // Sol halka: Aylık hedef tamamlama
-      const leftRing = document.createElement("canvas");
-      leftRing.width = 170; leftRing.height = 170;
-      drawRingCanvas(
-        leftRing,
-        stats.ringPct,
-        pal.accent,
-        isDark ? "rgba(148,163,184,0.2)" : "rgba(15,23,42,0.12)",
-        isDark ? "#f8fafc" : "#0f172a",
-        `${stats.ringPct}%`,
-        `${stats.totalSolved}/${stats.monthlyTarget}`
-      );
-      ctx.drawImage(leftRing, 64, 135);
-      ctx.fillStyle = isDark ? "#cbd5e1" : "#334155";
-      ctx.font = "600 14px system-ui, -apple-system, sans-serif";
-      ctx.fillText("Aylık Hedef Tamamlama", 64, 326);
-
-      // Sağ halka: Doğru / Yanlış / Boş
-      const rightDonut = document.createElement("canvas");
-      rightDonut.width = 170; rightDonut.height = 170;
-      drawCwbDonutCanvas(
-        rightDonut,
-        stats,
-        pal,
-        isDark ? "#f8fafc" : "#0f172a",
-        isDark ? "rgba(148,163,184,0.2)" : "rgba(15,23,42,0.12)"
-      );
-      ctx.drawImage(rightDonut, 310, 135);
-
-      ctx.font = "600 15px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = pal.correct;
-      ctx.fillText(`Doğru: ${stats.totalCorrect} (%${stats.correctPct})`, 510, 175);
-      ctx.fillStyle = pal.wrong;
-      ctx.fillText(`Yanlış: ${stats.totalWrong} (%${stats.wrongPct})`, 510, 208);
-      ctx.fillStyle = pal.blank;
-      ctx.fillText(`Boş: ${stats.totalBlank} (%${stats.blankPct})`, 510, 241);
-
-      const bestText = stats.bestDay
-        ? `En Çok Çözülen Gün: ${stats.bestDay.day} ${monthNames[v.month]} (${stats.bestDay.solved} soru)`
-        : "En Çok Çözülen Gün: Veri yok";
-      ctx.fillStyle = isDark ? "#e2e8f0" : "#1e293b";
-      ctx.font = "700 15px system-ui, -apple-system, sans-serif";
-      ctx.fillText(bestText, 510, 285);
-
-      // Alt sütun grafiği
-      const chartX = 56, chartY = 365, chartW = W - 112, chartH = 175;
-      ctx.fillStyle = isDark ? "#0f172a" : "#f1f5f9";
-      ctx.fillRect(chartX, chartY, chartW, chartH);
-
-      const maxBar = Math.max(1, ...stats.perDay.map(d => d.solved));
-      const gap = 4;
-      const barW = Math.max(4, (chartW - gap * (stats.perDay.length + 1)) / stats.perDay.length);
-      stats.perDay.forEach((d, idx) => {
-        const bh = Math.max(2, Math.round((d.solved / maxBar) * (chartH - 28)));
-        const bx = chartX + gap + idx * (barW + gap);
-        const by = chartY + chartH - 14 - bh;
-        ctx.fillStyle = d.solved > 0 ? pal.accent : "rgba(148,163,184,0.25)";
-        ctx.fillRect(bx, by, barW, bh);
-      });
-
-      // Sağ alt imza
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "600 14px system-ui, -apple-system, sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText("Soru Sal • Made by DaVinci", W - 56, H - 42);
-      ctx.textAlign = "left";
-
-      const base64Png = c.toDataURL("image/png").split(",")[1] || "";
-      saveBinaryOrTextFile(`SoruSal-Ozet-${v.year}-${String(v.month + 1).padStart(2, "0")}.png`, base64Png, null, "image/png");
-    }
-
-    function renderV5Enhancements() {
-      const pal = applyFullTheme();
-      const mode = getThemeMode();
-      const v = getActiveViewYM();
-      const c = getCurrentYearMonth();
-      const monthNames = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
-      const atCurrentMonth = v.year === c.year && v.month === c.month;
-
-      // Ay gezinme çubuğu ekle/güncelle
-      let navBar = document.getElementById("sorusal-month-nav");
-      if (!navBar) {
-        navBar = document.createElement("div");
-        navBar.id = "sorusal-month-nav";
-        navBar.className = "month-nav-bar";
-        navBar.innerHTML = `
-          <button type="button" id="btn-prev-month" class="month-nav-btn" aria-label="Önceki Ay">‹</button>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <strong id="label-active-month" style="font-size:16px;"></strong>
-            <button type="button" id="btn-toggle-month-summary" style="display:none;padding:6px 12px;border-radius:10px;border:1px solid var(--border);background:var(--accent);color:#fff;font-weight:600;font-size:12px;cursor:pointer;">Özeti Göster</button>
-          </div>
-          <button type="button" id="btn-next-month" class="month-nav-btn" aria-label="Sonraki Ay">›</button>
-        `;
-        const mainAnchor = document.querySelector("main") || document.body.firstElementChild;
-        if (mainAnchor && mainAnchor.parentNode) {
-          mainAnchor.parentNode.insertBefore(navBar, mainAnchor);
-        }
-        document.getElementById("btn-prev-month")?.addEventListener("click", () => stepMonth(-1));
-        document.getElementById("btn-next-month")?.addEventListener("click", () => stepMonth(1));
-        document.getElementById("btn-toggle-month-summary")?.addEventListener("click", () => {
-          window.__monthSummaryOpen = !window.__monthSummaryOpen;
-          renderV5Enhancements();
-        });
-      }
-
-      const labelEl = document.getElementById("label-active-month");
-      if (labelEl) labelEl.textContent = `${monthNames[v.month]} ${v.year}`;
-
-      const nextBtn = document.getElementById("btn-next-month");
-      if (nextBtn) {
-        nextBtn.disabled = atCurrentMonth;
-        nextBtn.classList.toggle("is-blocked", atCurrentMonth);
-      }
-
-      const sumBtn = document.getElementById("btn-toggle-month-summary");
-      if (sumBtn) {
-        sumBtn.style.display = atCurrentMonth ? "none" : "inline-flex";
-        sumBtn.textContent = window.__monthSummaryOpen ? "Özeti Gizle" : "Özeti Göster";
-      }
-
-      // Geçmiş ay özet kutusu
-      let sumBox = document.getElementById("sorusal-month-summary");
-      if (!atCurrentMonth && window.__monthSummaryOpen) {
-        if (!sumBox) {
-          sumBox = document.createElement("div");
-          sumBox.id = "sorusal-month-summary";
-          sumBox.className = "month-summary-box";
-          navBar.parentNode.insertBefore(sumBox, navBar.nextSibling);
-        }
-        const stats = computeMonthStats(v.year, v.month);
-        const bestInfo = stats.bestDay
-          ? `${stats.bestDay.day} ${monthNames[v.month]} (${stats.bestDay.solved} soru)`
-          : "Henüz veri yok";
-
-        sumBox.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <strong>${monthNames[v.month]} ${v.year} Özeti</strong>
-            <button type="button" id="btn-export-month-png" style="padding:6px 12px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-weight:600;font-size:12px;cursor:pointer;">PNG İndir</button>
-          </div>
-          <div class="month-summary-split">
-            <div style="display:flex;flex-direction:column;align-items:center;">
-              <canvas id="month-goal-ring" width="136" height="136"></canvas>
-              <div style="font-size:12px;color:var(--muted);margin-top:6px;">Hedef: ${stats.totalSolved} / ${stats.monthlyTarget}</div>
-            </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:12px;">
-                <canvas id="month-cwb-donut" width="112" height="112"></canvas>
-                <div style="font-size:13px;line-height:1.6;">
-                  <div style="color:${pal.correct};font-weight:700;">Doğru: ${stats.totalCorrect} (%${stats.correctPct})</div>
-                  <div style="color:${pal.wrong};font-weight:700;">Yanlış: ${stats.totalWrong} (%${stats.wrongPct})</div>
-                  <div style="color:${pal.blank};font-weight:700;">Boş: ${stats.totalBlank} (%${stats.blankPct})</div>
-                </div>
-              </div>
-              <div style="margin-top:10px;font-size:12px;color:var(--muted);">
-                En çok soru çözülen gün: <strong style="color:var(--text);">${bestInfo}</strong>
-              </div>
-            </div>
-          </div>
-          <div class="mini-bars" id="month-daily-bars"></div>
-        `;
-
-        document.getElementById("btn-export-month-png")?.addEventListener("click", downloadMonthSummaryPNG);
-
-        const trackCol = mode === "light" ? "rgba(15,23,42,0.12)" : "rgba(148,163,184,0.2)";
-        const txtCol = mode === "light" ? "#0f172a" : "#f8fafc";
-        drawRingCanvas(document.getElementById("month-goal-ring"), stats.ringPct, pal.accent, trackCol, txtCol, `${stats.ringPct}%`, "Aylık");
-        drawCwbDonutCanvas(document.getElementById("month-cwb-donut"), stats, pal, txtCol, trackCol);
-
-        const barsWrap = document.getElementById("month-daily-bars");
-        if (barsWrap) {
-          const maxS = Math.max(1, ...stats.perDay.map(x => x.solved));
-          barsWrap.innerHTML = stats.perDay.map(x => {
-            const h = Math.max(4, Math.round((x.solved / maxS) * 70));
-            return `<div class="mini-bar-col" title="${x.day}. gün: ${x.solved} soru" style="height:${h}px;background:${x.solved > 0 ? pal.accent : trackCol};"></div>`;
-          }).join("");
-        }
-      } else if (sumBox) {
-        sumBox.remove();
-      }
-
-      // Ayarlar paneline Açık/Koyu ve Widget Detay kontrolü ekle
-      if (!document.getElementById("sorusal-v5-controls")) {
-        const panel = document.createElement("div");
-        panel.id = "sorusal-v5-controls";
-        panel.style.cssText = "margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;";
-        panel.innerHTML = `
-          <div style="display:flex;align-items:center;gap:10px;">
-            <span style="font-size:13px;font-weight:600;">Görünüm:</span>
-            <div class="theme-mode-switch">
-              <button type="button" data-mode="light" class="${mode === "light" ? "active" : ""}">Açık</button>
-              <button type="button" data-mode="dark" class="${mode === "dark" ? "active" : ""}">Koyu</button>
-            </div>
-          </div>
-          <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
-            <input type="checkbox" id="chk-widget-details" ${isWidgetDetailEnabled() ? "checked" : ""} />
-            Widget Detayı (Yüzde ve Soru)
-          </label>
-        `;
-        const targetParent = document.querySelector("main") || document.body;
-        targetParent.appendChild(panel);
-
-        panel.querySelectorAll(".theme-mode-switch button").forEach(btn => {
-          btn.addEventListener("click", () => setThemeMode(btn.dataset.mode));
-        });
-        document.getElementById("chk-widget-details")?.addEventListener("change", (e) => {
-          setWidgetDetailEnabled(e.target.checked);
-        });
-      } else {
-        const chk = document.getElementById("chk-widget-details");
-        if (chk) chk.checked = isWidgetDetailEnabled();
-      }
-
-      syncWidgetState();
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      applyFullTheme();
-      setTimeout(renderV5Enhancements, 60);
-    });
-    window.addEventListener("load", () => {
-      applyFullTheme();
-      renderV5Enhancements();
-    });
-"""
-
-              if "function renderV5Enhancements()" not in content:
-                  content = content.replace("</body>", f"<script id='sorusal-v5-script'>{js_pack}</script>\n</body>")
-
-              # Mevcut exportBackup ve downloadDayPNG varsa güçlendir
-              content = content.replace(
-                  'a.download = `SoruSal-Yedek-${todayKey()}.json`;\n      a.click();',
-                  'const b64Json = btoa(unescape(encodeURIComponent(JSON.stringify(payload, null, 2))));\n      saveBinaryOrTextFile(`SoruSal-Yedek-${todayKey()}.json`, b64Json, JSON.stringify(payload, null, 2), "application/json");'
-              )
+          window.addEventListener("DOMContentLoaded", () => setTimeout(renderV5UI, 50));
+          window.addEventListener("load", renderV5UI);
+          </script>"""
+                  content = content.replace("</body>", script_block + "\n</body>")
 
               with open(html_path, "w", encoding="utf-8") as f:
                   f.write(content)
-          PYEOF
-
-          npx cap sync android
-          python3 - << 'EOF'
-          import xml.etree.ElementTree as ET
-          import os
 
           res_root = "android/app/src/main/res"
-          os.makedirs(os.path.join(res_root, "drawable"), exist_ok=True)
-          os.makedirs(os.path.join(res_root, "layout"), exist_ok=True)
-          os.makedirs(os.path.join(res_root, "xml"), exist_ok=True)
-          os.makedirs(os.path.join(res_root, "values"), exist_ok=True)
+          for sub in ["drawable", "layout", "xml", "values"]:
+              os.makedirs(os.path.join(res_root, sub), exist_ok=True)
 
           with open(os.path.join(res_root, "drawable", "widget_ring_drawable.xml"), "w", encoding="utf-8") as f:
-              f.write("""<?xml version="1.0" encoding="utf-8"?>
-          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:id="@android:id/background">
-                  <shape
-                      android:shape="ring"
-                      android:innerRadiusRatio="2.7"
-                      android:thicknessRatio="8.0"
-                      android:useLevel="false">
-                      <solid android:color="#3394A3B8" />
-                  </shape>
-              </item>
-              <item android:id="@android:id/progress">
-                  <rotate
-                      android:fromDegrees="270"
-                      android:toDegrees="270">
-                      <shape
-                          android:shape="ring"
-                          android:innerRadiusRatio="2.7"
-                          android:thicknessRatio="8.0"
-                          android:useLevel="true">
-                          <solid android:color="#2563EB" />
-                      </shape>
-                  </rotate>
-              </item>
-          </layer-list>
-          """)
+              f.write('<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:id="@android:id/background"><shape android:shape="ring" android:innerRadiusRatio="2.7" android:thicknessRatio="8.0" android:useLevel="false"><solid android:color="#3394A3B8"/></shape></item><item android:id="@android:id/progress"><rotate android:fromDegrees="270" android:toDegrees="270"><shape android:shape="ring" android:innerRadiusRatio="2.7" android:thicknessRatio="8.0" android:useLevel="true"><solid android:color="#2563EB"/></shape></rotate></item></layer-list>')
 
           with open(os.path.join(res_root, "layout", "widget_2x2.xml"), "w", encoding="utf-8") as f:
-              f.write("""<?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/widget_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:padding="12dp">
-
-              <ProgressBar
-                  android:id="@+id/widget_ring_progress"
-                  style="?android:attr/progressBarStyleHorizontal"
-                  android:layout_width="match_parent"
-                  android:layout_height="match_parent"
-                  android:indeterminate="false"
-                  android:max="100"
-                  android:progress="0"
-                  android:progressDrawable="@drawable/widget_ring_drawable" />
-
-              <LinearLayout
-                  android:id="@+id/widget_detail_box"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_gravity="center"
-                  android:gravity="center"
-                  android:orientation="vertical">
-
-                  <TextView
-                      android:id="@+id/widget_pct_text"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="0%"
-                      android:textSize="15sp"
-                      android:textStyle="bold"
-                      android:textColor="#F8FAFC" />
-
-                  <TextView
-                      android:id="@+id/widget_solved_text"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="0 soru"
-                      android:textSize="11sp"
-                      android:textColor="#94A3B8" />
-              </LinearLayout>
-          </FrameLayout>
-          """)
+              f.write('<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="12dp"><ProgressBar android:id="@+id/widget_ring_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="false" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_ring_drawable"/><LinearLayout android:id="@+id/widget_detail_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center" android:orientation="vertical"><TextView android:id="@+id/widget_pct_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0%" android:textSize="15sp" android:textStyle="bold" android:textColor="#F8FAFC"/><TextView android:id="@+id/widget_solved_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 soru" android:textSize="11sp" android:textColor="#94A3B8"/></LinearLayout></FrameLayout>')
 
           with open(os.path.join(res_root, "xml", "widget_2x2_info.xml"), "w", encoding="utf-8") as f:
-              f.write("""<?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:minWidth="110dp"
-              android:minHeight="110dp"
-              android:targetCellWidth="2"
-              android:targetCellHeight="2"
-              android:updatePeriodMillis="1800000"
-              android:initialLayout="@layout/widget_2x2"
-              android:resizeMode="none"
-              android:widgetCategory="home_screen"
-              android:description="@string/widget_2x2_desc" />
-          """)
+              f.write('<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="2" android:targetCellHeight="2" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_2x2" android:resizeMode="none" android:widgetCategory="home_screen" android:description="@string/widget_2x2_desc"/>')
 
           with open(os.path.join(res_root, "values", "strings_widget.xml"), "w", encoding="utf-8") as f:
-              f.write("""<?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="widget_2x2_desc">Günlük soru hedefi halka göstergesi</string>
-          </resources>
-          """)
+              f.write('<resources><string name="widget_2x2_desc">Gunluk soru hedefi halka gostergesi</string></resources>')
 
-          java_pkg_dir = "android/app/src/main/java/com/sorusal/mobil"
-          os.makedirs(java_pkg_dir, exist_ok=True)
+          java_dir = "android/app/src/main/java/com/sorusal/mobil"
+          os.makedirs(java_dir, exist_ok=True)
 
-          with open(os.path.join(java_pkg_dir, "SoruSalWidgetProvider.java"), "w", encoding="utf-8") as f:
+          with open(os.path.join(java_dir, "SoruSalWidgetProvider.java"), "w", encoding="utf-8") as f:
               f.write("""package com.sorusal.mobil;
 
           import android.app.PendingIntent;
@@ -854,67 +405,64 @@ jobs:
 
           public class SoruSalWidgetProvider extends AppWidgetProvider {
 
-              public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
+              public static void updateAppWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
                   SharedPreferences prefs = context.getSharedPreferences("SoruSalWidgetPrefs", Context.MODE_PRIVATE);
-                  int progress = prefs.getInt("progress", 0);
-                  int solved = prefs.getInt("solved", 0);
+                  int pct = Math.min(100, Math.max(0, prefs.getInt("progress", 0)));
+                  int solved = Math.max(0, prefs.getInt("solved", 0));
                   boolean showDetails = prefs.getBoolean("showDetails", true);
-                  String textColorHex = prefs.getString("textColor", "#F8FAFC");
+                  String textColor = prefs.getString("textColor", "#F8FAFC");
 
                   RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_2x2);
-                  int clamped = Math.min(100, Math.max(0, progress));
-                  views.setProgressBar(R.id.widget_ring_progress, 100, clamped, false);
+                  views.setProgressBar(R.id.widget_ring_progress, 100, pct, false);
 
                   if (showDetails) {
                       views.setViewVisibility(R.id.widget_detail_box, View.VISIBLE);
-                      views.setTextViewText(R.id.widget_pct_text, clamped + "%");
+                      views.setTextViewText(R.id.widget_pct_text, pct + "%");
                       views.setTextViewText(R.id.widget_solved_text, solved + " soru");
                       try {
-                          int c = Color.parseColor(textColorHex);
-                          views.setTextColor(R.id.widget_pct_text, c);
+                          views.setTextColor(R.id.widget_pct_text, Color.parseColor(textColor));
                       } catch (Exception ignored) {}
                   } else {
                       views.setViewVisibility(R.id.widget_detail_box, View.GONE);
                   }
 
                   Intent intent = new Intent(context, MainActivity.class);
-                  PendingIntent pendingIntent = PendingIntent.getActivity(
-                          context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                  views.setOnClickPendingIntent(R.id.widget_root, pendingIntent);
-
-                  appWidgetManager.updateAppWidget(appWidgetId, views);
+                  PendingIntent pi = PendingIntent.getActivity(
+                      context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  views.setOnClickPendingIntent(R.id.widget_root, pi);
+                  mgr.updateAppWidget(appWidgetId, views);
               }
 
-              public static void pushProgress(Context context, int progress) {
+              public static void pushProgress(Context context, int pct) {
                   SharedPreferences prefs = context.getSharedPreferences("SoruSalWidgetPrefs", Context.MODE_PRIVATE);
-                  prefs.edit().putInt("progress", Math.min(100, Math.max(0, progress))).apply();
-                  refreshAll(context);
+                  prefs.edit().putInt("progress", Math.min(100, Math.max(0, pct))).apply();
+                  refresh(context);
               }
 
-              public static void pushFullState(Context context, int progress, int solved, boolean showDetails, String textColorHex) {
+              public static void pushFull(Context context, int pct, int solved, boolean showDetails, String textColor) {
                   SharedPreferences prefs = context.getSharedPreferences("SoruSalWidgetPrefs", Context.MODE_PRIVATE);
                   prefs.edit()
-                      .putInt("progress", Math.min(100, Math.max(0, progress)))
+                      .putInt("progress", Math.min(100, Math.max(0, pct)))
                       .putInt("solved", Math.max(0, solved))
                       .putBoolean("showDetails", showDetails)
-                      .putString("textColor", textColorHex != null ? textColorHex : "#F8FAFC")
+                      .putString("textColor", textColor != null ? textColor : "#F8FAFC")
                       .apply();
-                  refreshAll(context);
+                  refresh(context);
               }
 
-              private static void refreshAll(Context context) {
+              private static void refresh(Context context) {
                   AppWidgetManager mgr = AppWidgetManager.getInstance(context);
                   ComponentName cn = new ComponentName(context, SoruSalWidgetProvider.class);
-                  int[] ids = mgr.getAppWidgetIds(cn);
-                  for (int id : ids) {
+                  for (int id : mgr.getAppWidgetIds(cn)) {
                       updateAppWidget(context, mgr, id);
                   }
               }
 
               @Override
               public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-                  for (int appWidgetId : appWidgetIds) {
-                      updateAppWidget(context, appWidgetManager, appWidgetId);
+                  for (int id : appWidgetIds) {
+                      updateAppWidget(context, appWidgetManager, id);
                   }
               }
 
@@ -928,14 +476,14 @@ jobs:
                   }
 
                   @JavascriptInterface
-                  public void updateWidgetFull(int pct, int solved, int goal, boolean showDetails, String accentHex, String bgHex, String textHex) {
-                      SoruSalWidgetProvider.pushFullState(ctx, pct, solved, showDetails, textHex);
+                  public void updateWidgetFull(int pct, int solved, int goal, boolean showDetails, String accentHex, String textHex) {
+                      SoruSalWidgetProvider.pushFull(ctx, pct, solved, showDetails, textHex);
                   }
               }
           }
           """)
 
-          with open(os.path.join(java_pkg_dir, "MainActivity.java"), "w", encoding="utf-8") as f:
+          with open(os.path.join(java_dir, "MainActivity.java"), "w", encoding="utf-8") as f:
               f.write("""package com.sorusal.mobil;
 
           import android.os.Bundle;
@@ -961,35 +509,32 @@ jobs:
               root = tree.getroot()
               ns = "{http://schemas.android.com/apk/res/android}"
 
-              perms = [
-                  "android.permission.POST_NOTIFICATIONS",
-                  "android.permission.SCHEDULE_EXACT_ALARM"
-              ]
               existing_perms = {el.attrib.get(ns + "name") for el in root.findall("uses-permission")}
-              for p in perms:
-                  if p not in existing_perms:
-                      el = ET.SubElement(root, "uses-permission")
-                      el.attrib[ns + "name"] = p
+              for perm in ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM"]:
+                  if perm not in existing_perms:
+                      p_el = ET.SubElement(root, "uses-permission")
+                      p_el.attrib[ns + "name"] = perm
 
               app = root.find("application")
               if app is not None:
-                  existing_receivers = {el.attrib.get(ns + "name") for el in app.findall("receiver")}
-                  if ".SoruSalWidgetProvider" not in existing_receivers:
+                  existing_recvs = {el.attrib.get(ns + "name") for el in app.findall("receiver")}
+                  if ".SoruSalWidgetProvider" not in existing_recvs:
                       recv = ET.SubElement(app, "receiver")
                       recv.attrib[ns + "name"] = ".SoruSalWidgetProvider"
                       recv.attrib[ns + "exported"] = "true"
                       recv.attrib[ns + "label"] = "Soru Sal"
-
-                      intent_filter = ET.SubElement(recv, "intent-filter")
-                      action = ET.SubElement(intent_filter, "action")
-                      action.attrib[ns + "name"] = "android.appwidget.action.APPWIDGET_UPDATE"
-
+                      intf = ET.SubElement(recv, "intent-filter")
+                      act = ET.SubElement(intf, "action")
+                      act.attrib[ns + "name"] = "android.appwidget.action.APPWIDGET_UPDATE"
                       meta = ET.SubElement(recv, "meta-data")
                       meta.attrib[ns + "name"] = "android.appwidget.provider"
                       meta.attrib[ns + "resource"] = "@xml/widget_2x2_info"
 
               tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
-          EOF
+          PYEOF
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
 
       - name: Build Debug APK
         run: |
