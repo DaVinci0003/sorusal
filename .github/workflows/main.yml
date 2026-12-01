@@ -74,4 +74,165 @@ jobs:
           with open(os.path.join(res_root, "values", "strings_widget.xml"), "w", encoding="utf-8") as f:
               f.write('<resources><string name="widget_2x2_desc">Gunluk soru hedefi halka gostergesi</string></resources>')
 
-          java_dir = "android/app/src/main/java/com/sorusal/mobil
+          java_dir = "android/app/src/main/java/com/sorusal/mobil"
+          os.makedirs(java_dir, exist_ok=True)
+
+          with open(os.path.join(java_dir, "SoruSalWidgetProvider.java"), "w", encoding="utf-8") as f:
+              f.write("""package com.sorusal.mobil;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Color;
+          import android.view.View;
+          import android.webkit.JavascriptInterface;
+          import android.widget.RemoteViews;
+
+          public class SoruSalWidgetProvider extends AppWidgetProvider {
+
+              public static void updateAppWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
+                  SharedPreferences prefs = context.getSharedPreferences("SoruSalWidgetPrefs", Context.MODE_PRIVATE);
+                  int pct = Math.min(100, Math.max(0, prefs.getInt("progress", 0)));
+                  int solved = Math.max(0, prefs.getInt("solved", 0));
+                  boolean showDetails = prefs.getBoolean("showDetails", true);
+                  String textColor = prefs.getString("textColor", "#F8FAFC");
+
+                  RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_2x2);
+                  views.setProgressBar(R.id.widget_ring_progress, 100, pct, false);
+
+                  if (showDetails) {
+                      views.setViewVisibility(R.id.widget_detail_box, View.VISIBLE);
+                      views.setTextViewText(R.id.widget_pct_text, pct + "%");
+                      views.setTextViewText(R.id.widget_solved_text, solved + " soru");
+                      try {
+                          views.setTextColor(R.id.widget_pct_text, Color.parseColor(textColor));
+                      } catch (Exception ignored) {}
+                  } else {
+                      views.setViewVisibility(R.id.widget_detail_box, View.GONE);
+                  }
+
+                  Intent intent = new Intent(context, MainActivity.class);
+                  PendingIntent pi = PendingIntent.getActivity(
+                      context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  views.setOnClickPendingIntent(R.id.widget_root, pi);
+                  mgr.updateAppWidget(appWidgetId, views);
+              }
+
+              public static void pushProgress(Context context, int pct) {
+                  SharedPreferences prefs = context.getSharedPreferences("SoruSalWidgetPrefs", Context.MODE_PRIVATE);
+                  prefs.edit().putInt("progress", Math.min(100, Math.max(0, pct))).apply();
+                  refresh(context);
+              }
+
+              public static void pushFull(Context context, int pct, int solved, boolean showDetails, String textColor) {
+                  SharedPreferences prefs = context.getSharedPreferences("SoruSalWidgetPrefs", Context.MODE_PRIVATE);
+                  prefs.edit()
+                      .putInt("progress", Math.min(100, Math.max(0, pct)))
+                      .putInt("solved", Math.max(0, solved))
+                      .putBoolean("showDetails", showDetails)
+                      .putString("textColor", textColor != null ? textColor : "#F8FAFC")
+                      .apply();
+                  refresh(context);
+              }
+
+              private static void refresh(Context context) {
+                  AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+                  ComponentName cn = new ComponentName(context, SoruSalWidgetProvider.class);
+                  for (int id : mgr.getAppWidgetIds(cn)) {
+                      updateAppWidget(context, mgr, id);
+                  }
+              }
+
+              @Override
+              public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+                  for (int id : appWidgetIds) {
+                      updateAppWidget(context, appWidgetManager, id);
+                  }
+              }
+
+              public static class Bridge {
+                  private final Context ctx;
+                  public Bridge(Context ctx) { this.ctx = ctx; }
+
+                  @JavascriptInterface
+                  public void updateWidgetProgress(int pct) {
+                      SoruSalWidgetProvider.pushProgress(ctx, pct);
+                  }
+
+                  @JavascriptInterface
+                  public void updateWidgetFull(int pct, int solved, int goal, boolean showDetails, String accentHex, String textHex) {
+                      SoruSalWidgetProvider.pushFull(ctx, pct, solved, showDetails, textHex);
+                  }
+              }
+          }
+          """)
+
+          with open(os.path.join(java_dir, "MainActivity.java"), "w", encoding="utf-8") as f:
+              f.write("""package com.sorusal.mobil;
+
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      WebView wv = this.bridge.getWebView();
+                      wv.addJavascriptInterface(new SoruSalWidgetProvider.Bridge(this), "SoruSalNative");
+                  }
+              }
+          }
+          """)
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+              tree = ET.parse(manifest_path)
+              root = tree.getroot()
+              ns = "{http://schemas.android.com/apk/res/android}"
+
+              existing_perms = {el.attrib.get(ns + "name") for el in root.findall("uses-permission")}
+              for perm in ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM"]:
+                  if perm not in existing_perms:
+                      p_el = ET.SubElement(root, "uses-permission")
+                      p_el.attrib[ns + "name"] = perm
+
+              app = root.find("application")
+              if app is not None:
+                  existing_recvs = {el.attrib.get(ns + "name") for el in app.findall("receiver")}
+                  if ".SoruSalWidgetProvider" not in existing_recvs:
+                      recv = ET.SubElement(app, "receiver")
+                      recv.attrib[ns + "name"] = ".SoruSalWidgetProvider"
+                      recv.attrib[ns + "exported"] = "true"
+                      recv.attrib[ns + "label"] = "Soru Sal"
+                      intf = ET.SubElement(recv, "intent-filter")
+                      act = ET.SubElement(intf, "action")
+                      act.attrib[ns + "name"] = "android.appwidget.action.APPWIDGET_UPDATE"
+                      meta = ET.SubElement(recv, "meta-data")
+                      meta.attrib[ns + "name"] = "android.appwidget.provider"
+                      meta.attrib[ns + "resource"] = "@xml/widget_2x2_info"
+
+              tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+          PYEOF
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soru-sal-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
