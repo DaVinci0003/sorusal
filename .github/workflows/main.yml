@@ -1,0 +1,72 @@
+name: SORUSAL APK BUILD AND ARTIFACT
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create artifact folder
+        run: |
+          mkdir -p artifact-output
+          echo "SoruSal APK build started" > artifact-output/BUILD-STATUS.txt
+          echo "Commit: $GITHUB_SHA" >> artifact-output/BUILD-STATUS.txt
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare Android
+        run: |
+          if [ ! -f android/gradlew ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          set +e
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace > ../artifact-output/gradle-build.log 2>&1
+          result=$?
+          echo "Gradle exit code: $result" | tee -a ../artifact-output/BUILD-STATUS.txt
+          tail -n 80 ../artifact-output/gradle-build.log || true
+          exit $result
+
+      - name: Collect APK and diagnostics
+        if: ${{ always() }}
+        run: |
+          mkdir -p artifact-output
+          if [ -d android/app/build/outputs/apk ]; then
+            find android/app/build/outputs/apk -type f -name '*.apk' -exec cp {} artifact-output/ \;
+          fi
+          echo "Collected files:" >> artifact-output/BUILD-STATUS.txt
+          find artifact-output -maxdepth 1 -type f -printf '%f (%s bytes)\n' >> artifact-output/BUILD-STATUS.txt
+
+      - name: Upload SoruSal APK Artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoruSal-Android-APK
+          path: artifact-output/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
