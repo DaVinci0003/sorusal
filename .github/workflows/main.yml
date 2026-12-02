@@ -10,7 +10,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # Artifact klasörünü checkout'tan önce oluştur; hata olsa da rapor yüklenebilsin.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Checkout tamamlandıktan sonra klasör oluşturulur; checkout temizliği klasörü silemez.
       - name: Initialize artifact folder
         run: |
           mkdir -p artifact-output
@@ -19,11 +22,10 @@ jobs:
           echo "Commit: $GITHUB_SHA" >> artifact-output/BUILD-STATUS.txt
           echo "Branch: $GITHUB_REF_NAME" >> artifact-output/BUILD-STATUS.txt
 
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Confirm correct workflow is running
         run: |
+          mkdir -p artifact-output
+          touch artifact-output/BUILD-STATUS.txt
           echo "CONFIRMED: SORUSAL APK ARTIFACT WORKFLOW" | tee -a artifact-output/BUILD-STATUS.txt
           echo "Workflow file: .github/workflows/sorusal-apk-artifact.yml" | tee -a artifact-output/BUILD-STATUS.txt
 
@@ -92,4 +94,3 @@ jobs:
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                   views.setOnClickPendingIntent(R.id.widget_root, pi);
                   manager.updateAppWidget(widgetId, views);
-              }
