@@ -9,7 +9,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,54 +21,29 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
+          distribution: temurin
           java-version: "17"
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Install dependencies
-        run: npm install --no-audit --no-fund --loglevel=info
+        run: npm install --no-audit --no-fund
 
-      - name: Ensure Android platform with gradlew
+      - name: Ensure Android platform
         run: |
-          if [ ! -f "android/gradlew" ]; then
+          if [ ! -f android/gradlew ]; then
             rm -rf android
             npx cap add android
           fi
 
-      - name: Sync Capacitor Android
+      - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Configure Widget and Permissions
+      - name: Configure Soru Sal Android widget
         run: |
-          python3 - << 'PYEOF'
-          import os
-          import xml.etree.ElementTree as ET
+          mkdir -p android/app/src/main/java/com/sorusal/mobil
+          mkdir -p android/app/src/main/res/{drawable,layout,xml,values}
 
-          res_root = "android/app/src/main/res"
-          for sub in ["drawable", "layout", "xml", "values"]:
-              os.makedirs(os.path.join(res_root, sub), exist_ok=True)
-
-          with open(os.path.join(res_root, "drawable", "widget_ring_drawable.xml"), "w", encoding="utf-8") as f:
-              f.write('<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:id="@android:id/background"><shape android:shape="ring" android:innerRadiusRatio="2.7" android:thicknessRatio="8.0" android:useLevel="false"><solid android:color="#3394A3B8"/></shape></item><item android:id="@android:id/progress"><rotate android:fromDegrees="270" android:toDegrees="270"><shape android:shape="ring" android:innerRadiusRatio="2.7" android:thicknessRatio="8.0" android:useLevel="true"><solid android:color="#2563EB"/></shape></rotate></item></layer-list>')
-
-          with open(os.path.join(res_root, "layout", "widget_2x2.xml"), "w", encoding="utf-8") as f:
-              f.write('<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="12dp"><ProgressBar android:id="@+id/widget_ring_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="false" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_ring_drawable"/></FrameLayout>')
-
-          with open(os.path.join(res_root, "xml", "widget_2x2_info.xml"), "w", encoding="utf-8") as f:
-              f.write('<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="2" android:targetCellHeight="2" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget_2x2" android:resizeMode="none" android:widgetCategory="home_screen" android:description="@string/widget_2x2_desc"/>')
-
-          with open(os.path.join(res_root, "values", "strings_widget.xml"), "w", encoding="utf-8") as f:
-              f.write('<resources><string name="widget_2x2_desc">Gunluk soru hedefi halka gostergesi</string></resources>')
-
-          java_dir = "android/app/src/main/java/com/sorusal/mobil"
-          os.makedirs(java_dir, exist_ok=True)
-
-          with open(os.path.join(java_dir, "SoruSalWidgetProvider.java"), "w", encoding="utf-8") as f:
-              f.write("""package com.sorusal.mobil;
+          cat > android/app/src/main/java/com/sorusal/mobil/SoruSalWidgetProvider.java <<'JAVAEOF'
+          package com.sorusal.mobil;
 
           import android.app.PendingIntent;
           import android.appwidget.AppWidgetManager;
@@ -78,133 +52,45 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.SharedPreferences;
-          import android.os.Handler;
-          import android.os.Looper;
           import android.webkit.JavascriptInterface;
           import android.widget.RemoteViews;
 
           public class SoruSalWidgetProvider extends AppWidgetProvider {
+              private static final String PREFS = "SoruSalWidgetPrefs";
 
-              public static void updateAppWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
-                  SharedPreferences prefs = context.getSharedPreferences("SoruSalWidgetPrefs", Context.MODE_PRIVATE);
-                  int pct = Math.min(100, Math.max(0, prefs.getInt("progress", 0)));
-
+              public static void updateAppWidget(Context context, AppWidgetManager manager, int widgetId) {
+                  SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                  int progress = Math.max(0, Math.min(100, prefs.getInt("progress", 0)));
+                  int solved = Math.max(0, prefs.getInt("solved", 0));
+                  boolean showDetails = prefs.getBoolean("show_details", true);
                   RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_2x2);
-                  views.setProgressBar(R.id.widget_ring_progress, 100, pct, false);
-
+                  views.setProgressBar(R.id.widget_ring_progress, 100, progress, false);
+                  views.setTextViewText(R.id.widget_pct_text, "%" + progress);
+                  views.setTextViewText(R.id.widget_solved_text, solved + " soru");
+                  views.setViewVisibility(R.id.widget_detail_box, showDetails ? android.view.View.VISIBLE : android.view.View.GONE);
                   Intent intent = new Intent(context, MainActivity.class);
-                  PendingIntent pi = PendingIntent.getActivity(
-                      context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
+                  PendingIntent pi = PendingIntent.getActivity(context, 0, intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                   views.setOnClickPendingIntent(R.id.widget_root, pi);
-                  mgr.updateAppWidget(appWidgetId, views);
+                  manager.updateAppWidget(widgetId, views);
               }
 
-              public static void pushProgress(Context context, int pct) {
-                  final int clamped = Math.min(100, Math.max(0, pct));
-                  SharedPreferences prefs = context.getSharedPreferences("SoruSalWidgetPrefs", Context.MODE_PRIVATE);
-                  prefs.edit().putInt("progress", clamped).commit();
+              private static void refreshAll(Context context) {
+                  AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                  ComponentName component = new ComponentName(context, SoruSalWidgetProvider.class);
+                  for (int id : manager.getAppWidgetIds(component)) updateAppWidget(context, manager, id);
+              }
 
-                  Runnable refreshTask = () -> {
-                      AppWidgetManager mgr = AppWidgetManager.getInstance(context);
-                      ComponentName cn = new ComponentName(context, SoruSalWidgetProvider.class);
-                      int[] ids = mgr.getAppWidgetIds(cn);
-                      if (ids != null) {
-                          for (int id : ids) {
-                              updateAppWidget(context, mgr, id);
-                          }
-                      }
-                  };
-
-                  if (Looper.myLooper() == Looper.getMainLooper()) {
-                      refreshTask.run();
-                  } else {
-                      new Handler(Looper.getMainLooper()).post(refreshTask);
-                  }
+              public static void pushWidget(Context context, int progress, int solved, boolean showDetails) {
+                  SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                  prefs.edit().putInt("progress", Math.max(0, Math.min(100, progress)))
+                      .putInt("solved", Math.max(0, solved)).putBoolean("show_details", showDetails).apply();
+                  refreshAll(context);
               }
 
               @Override
-              public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-                  for (int id : appWidgetIds) {
-                      updateAppWidget(context, appWidgetManager, id);
-                  }
+              public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+                  for (int id : ids) updateAppWidget(context, manager, id);
               }
 
               public static class Bridge {
-                  private final Context ctx;
-                  public Bridge(Context ctx) { this.ctx = ctx; }
-
-                  @JavascriptInterface
-                  public void updateWidgetProgress(int pct) {
-                      SoruSalWidgetProvider.pushProgress(ctx, pct);
-                  }
-              }
-          }
-          """)
-
-          with open(os.path.join(java_dir, "MainActivity.java"), "w", encoding="utf-8") as f:
-              f.write("""package com.sorusal.mobil;
-
-          import android.os.Bundle;
-          import android.webkit.WebView;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  if (this.bridge != null && this.bridge.getWebView() != null) {
-                      WebView wv = this.bridge.getWebView();
-                      wv.addJavascriptInterface(new SoruSalWidgetProvider.Bridge(this), "SoruSalNative");
-                  }
-              }
-          }
-          """)
-
-          manifest_path = "android/app/src/main/AndroidManifest.xml"
-          if os.path.exists(manifest_path):
-              ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-              tree = ET.parse(manifest_path)
-              root = tree.getroot()
-              ns = "{http://schemas.android.com/apk/res/android}"
-
-              existing_perms = {el.attrib.get(ns + "name") for el in root.findall("uses-permission")}
-              for perm in [
-                  "android.permission.POST_NOTIFICATIONS",
-                  "android.permission.SCHEDULE_EXACT_ALARM",
-                  "android.permission.READ_EXTERNAL_STORAGE",
-                  "android.permission.WRITE_EXTERNAL_STORAGE"
-              ]:
-                  if perm not in existing_perms:
-                      p_el = ET.SubElement(root, "uses-permission")
-                      p_el.attrib[ns + "name"] = perm
-
-              app = root.find("application")
-              if app is not None:
-                  existing_recvs = {el.attrib.get(ns + "name") for el in app.findall("receiver")}
-                  if ".SoruSalWidgetProvider" not in existing_recvs:
-                      recv = ET.SubElement(app, "receiver")
-                      recv.attrib[ns + "name"] = ".SoruSalWidgetProvider"
-                      recv.attrib[ns + "exported"] = "true"
-                      recv.attrib[ns + "label"] = "Soru Sal"
-                      intf = ET.SubElement(recv, "intent-filter")
-                      act = ET.SubElement(intf, "action")
-                      act.attrib[ns + "name"] = "android.appwidget.action.APPWIDGET_UPDATE"
-                      meta = ET.SubElement(recv, "meta-data")
-                      meta.attrib[ns + "name"] = "android.appwidget.provider"
-                      meta.attrib[ns + "resource"] = "@xml/widget_2x2_info"
-
-              tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
-          PYEOF
-
-      - name: Build Debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: soru-sal-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
