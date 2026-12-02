@@ -18,20 +18,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare artifact folder
+        run: mkdir -p artifact-output
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-
-      - name: Prepare artifact folder
-        run: mkdir -p artifact-output
 
       - name: Install dependencies
         run: npm install
@@ -67,10 +66,11 @@ jobs:
       - name: Save build status
         if: always()
         run: |
+          mkdir -p artifact-output
           if [ "${{ steps.apk.outcome }}" = "success" ]; then
             echo "APK BUILD SUCCESSFUL" > artifact-output/BUILD-STATUS.txt
           else
-            echo "APK BUILD FAILED - Check GitHub Actions logs" > artifact-output/BUILD-STATUS.txt
+            echo "APK BUILD FAILED OR SKIPPED - Check Actions logs" > artifact-output/BUILD-STATUS.txt
           fi
 
       - name: Upload APK Artifact
