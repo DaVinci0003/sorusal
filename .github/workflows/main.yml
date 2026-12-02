@@ -40,111 +40,14 @@ jobs:
             npx cap add android
           fi
 
-      - name: Patch JSON download to Downloads and sync widget ring progress
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Configure Widget and Permissions
         run: |
           python3 - << 'PYEOF'
           import os
-          import re
           import xml.etree.ElementTree as ET
-
-          html_path = "www/index.html"
-          if os.path.exists(html_path):
-              with open(html_path, "r", encoding="utf-8") as f:
-                  content = f.read()
-
-              content = re.sub(r'<style id="sorusal-v5-styles">[\s\S]*?</style>\n?', "", content)
-              content = re.sub(r'<script id="sorusal-v5-script">[\s\S]*?</script>\n?', "", content)
-
-              old_export = """    function exportBackup() {
-      const payload = {
-        app: "Soru Sal",
-        version: 4,
-        exportedAt: new Date().toISOString(),
-        ...state
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `SoruSal-Yedek-${todayKey()}.json`;
-      a.click();
-    }"""
-
-              new_export = """    async function exportBackup() {
-      const fileName = `SoruSal-Yedek-${todayKey()}.json`;
-      const jsonText = JSON.stringify({
-        app: "Soru Sal",
-        version: 4,
-        exportedAt: new Date().toISOString(),
-        ...state
-      }, null, 2);
-
-      const fs = window.Capacitor?.Plugins?.Filesystem;
-      if (fs) {
-        try {
-          if (typeof fs.requestPermissions === "function") {
-            await fs.requestPermissions();
-          }
-        } catch (e) {}
-
-        const targets = [
-          { path: `Download/${fileName}`, directory: "EXTERNAL_STORAGE" },
-          { path: fileName, directory: "DOCUMENTS" },
-          { path: fileName, directory: "DATA" }
-        ];
-        for (const t of targets) {
-          try {
-            await fs.writeFile({
-              path: t.path,
-              data: jsonText,
-              directory: t.directory,
-              encoding: "utf8",
-              recursive: true
-            });
-            alert(`Yedek indirildi (${t.path})`);
-            return;
-          } catch (e) {}
-        }
-      }
-
-      const blob = new Blob([jsonText], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-      alert(`Yedek indirildi: ${fileName}`);
-    }"""
-
-              if old_export in content:
-                  content = content.replace(old_export, new_export, 1)
-
-              old_sync = """    function syncNativeWidget(solved, goal) {
-      const pct = Math.min(100, Math.max(0, Math.round((solved / (goal || 100)) * 100)));
-      try {
-        if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetProgress === "function") {
-          window.SoruSalNative.updateWidgetProgress(pct);
-        }
-      } catch (e) {}
-    }"""
-
-              new_sync = """    function syncNativeWidget(solved, goal) {
-      const safeGoal = Math.max(1, Number(goal) || 100);
-      const safeSolved = Math.max(0, Number(solved) || 0);
-      const pct = Math.min(100, Math.max(0, Math.round((safeSolved / safeGoal) * 100)));
-      try {
-        if (window.SoruSalNative && typeof window.SoruSalNative.updateWidgetProgress === "function") {
-          window.SoruSalNative.updateWidgetProgress(pct);
-        }
-      } catch (e) {}
-    }"""
-
-              if old_sync in content:
-                  content = content.replace(old_sync, new_sync, 1)
-
-              with open(html_path, "w", encoding="utf-8") as f:
-                  f.write(content)
 
           res_root = "android/app/src/main/res"
           for sub in ["drawable", "layout", "xml", "values"]:
@@ -266,7 +169,12 @@ jobs:
               ns = "{http://schemas.android.com/apk/res/android}"
 
               existing_perms = {el.attrib.get(ns + "name") for el in root.findall("uses-permission")}
-              for perm in ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"]:
+              for perm in [
+                  "android.permission.POST_NOTIFICATIONS",
+                  "android.permission.SCHEDULE_EXACT_ALARM",
+                  "android.permission.READ_EXTERNAL_STORAGE",
+                  "android.permission.WRITE_EXTERNAL_STORAGE"
+              ]:
                   if perm not in existing_perms:
                       p_el = ET.SubElement(root, "uses-permission")
                       p_el.attrib[ns + "name"] = perm
@@ -288,9 +196,6 @@ jobs:
 
               tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
           PYEOF
-
-      - name: Sync Capacitor Android
-        run: npx cap sync android
 
       - name: Build Debug APK
         run: |
