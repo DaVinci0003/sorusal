@@ -1,4 +1,4 @@
-name: Build Android APK
+name: SORUSAL APK ARTIFACT - BUILD AND UPLOAD
 
 on:
   workflow_dispatch:
@@ -10,17 +10,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      # Artifact klasörünü en başta oluştur. Böylece APK üretilemese bile
-      # hata raporu indirilebilir bir artifact olarak yüklenir.
+      # Artifact klasörünü checkout'tan önce oluştur; hata olsa da rapor yüklenebilsin.
       - name: Initialize artifact folder
         run: |
           mkdir -p artifact-output
-          echo "Workflow başladı: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" > artifact-output/BUILD-STATUS.txt
+          echo "SORUSAL APK ARTIFACT WORKFLOW STARTED" > artifact-output/BUILD-STATUS.txt
+          echo "UTC: $(date -u '+%Y-%m-%d %H:%M:%S')" >> artifact-output/BUILD-STATUS.txt
           echo "Commit: $GITHUB_SHA" >> artifact-output/BUILD-STATUS.txt
           echo "Branch: $GITHUB_REF_NAME" >> artifact-output/BUILD-STATUS.txt
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Confirm correct workflow is running
+        run: |
+          echo "CONFIRMED: SORUSAL APK ARTIFACT WORKFLOW" | tee -a artifact-output/BUILD-STATUS.txt
+          echo "Workflow file: .github/workflows/sorusal-apk-artifact.yml" | tee -a artifact-output/BUILD-STATUS.txt
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -39,8 +44,13 @@ jobs:
       - name: Ensure Android platform
         run: |
           if [ ! -f android/gradlew ]; then
+            mkdir -p /tmp/sorusal-android-res-backup
+            if [ -d android/app/src/main/res ]; then
+              cp -a android/app/src/main/res/. /tmp/sorusal-android-res-backup/
+            fi
             rm -rf android
             npx cap add android
+            cp -a /tmp/sorusal-android-res-backup/. android/app/src/main/res/
           fi
 
       - name: Sync Capacitor
@@ -83,14 +93,3 @@ jobs:
                   views.setOnClickPendingIntent(R.id.widget_root, pi);
                   manager.updateAppWidget(widgetId, views);
               }
-
-              private static void refreshAll(Context context) {
-                  AppWidgetManager manager = AppWidgetManager.getInstance(context);
-                  ComponentName component = new ComponentName(context, SoruSalWidgetProvider.class);
-                  for (int id : manager.getAppWidgetIds(component)) updateAppWidget(context, manager, id);
-              }
-
-              public static void pushWidget(Context context, int progress, int solved, boolean showDetails) {
-                  SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-                  prefs.edit().putInt("progress", Math.max(0, Math.min(100, progress)))
-                      .putInt("solved", Math.max(0, solved)).putBoolean("show_details", showDetails).apply();
