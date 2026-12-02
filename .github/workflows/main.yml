@@ -13,6 +13,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Artifact klasörünü en başta oluştur. Böylece APK üretilemese bile
+      # hata raporu indirilebilir bir artifact olarak yüklenir.
+      - name: Initialize artifact folder
+        run: |
+          mkdir -p artifact-output
+          echo "Workflow başladı: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" > artifact-output/BUILD-STATUS.txt
+          echo "Commit: $GITHUB_SHA" >> artifact-output/BUILD-STATUS.txt
+          echo "Branch: $GITHUB_REF_NAME" >> artifact-output/BUILD-STATUS.txt
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -85,12 +94,3 @@ jobs:
                   SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                   prefs.edit().putInt("progress", Math.max(0, Math.min(100, progress)))
                       .putInt("solved", Math.max(0, solved)).putBoolean("show_details", showDetails).apply();
-                  refreshAll(context);
-              }
-
-              @Override
-              public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-                  for (int id : ids) updateAppWidget(context, manager, id);
-              }
-
-              public static class Bridge {
