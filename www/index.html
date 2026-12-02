@@ -481,6 +481,64 @@
       } catch (e) {}
     }
 
+    async function shareUniversalImage(fileName, base64Data) {
+      const bytes = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: "image/png" });
+
+      // Native Android: write to cache and open the Android share sheet.
+      const fs = window.Capacitor?.Plugins?.Filesystem;
+      const share = window.Capacitor?.Plugins?.Share;
+      if (fs && typeof fs.writeFile === "function" && share && typeof share.share === "function") {
+        try {
+          const result = await fs.writeFile({
+            path: fileName,
+            data: base64Data,
+            directory: "CACHE",
+            recursive: true
+          });
+          if (result?.uri) {
+            await share.share({
+              title: "SoruSal günlük özeti",
+              text: "SoruSal günlük çalışma özetim",
+              url: result.uri,
+              dialogTitle: "Günlük özeti paylaş"
+            });
+            return true;
+          }
+        } catch (e) {
+          // Continue with the browser sharing options below.
+        }
+      }
+
+      // Browser/PWA: share the PNG file where Web Share API is supported.
+      try {
+        const file = new File([blob], fileName, { type: "image/png" });
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          await navigator.share({ title: "SoruSal günlük özeti", text: "SoruSal günlük çalışma özetim", files: [file] });
+          return true;
+        }
+      } catch (e) {
+        if (e?.name === "AbortError") return false;
+      }
+
+      // Desktop/unsupported browser fallback: download the same share-ready PNG.
+      try {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+        return true;
+      } catch (e) {
+        alert("Görsel paylaşılamadı veya indirilemedi.");
+        return false;
+      }
+    }
+
     async function saveUniversalFile(fileName, base64Data, textData, mimeType) {
       const fs = window.Capacitor?.Plugins?.Filesystem;
       if (fs && typeof fs.writeFile === "function") {
@@ -1018,7 +1076,7 @@
         <div class="row" style="justify-content:space-between; margin-bottom:12px;">
           <strong style="font-size:16px;">${key}</strong>
           <div class="row">
-            <button style="padding:7px 11px; font-size:12px;" onclick="downloadDayPNG('${key}')">PNG İndir</button>
+            <button style="padding:7px 11px; font-size:12px;" onclick="downloadDayPNG('${key}')">Paylaş</button>
             <button class="secondary" style="padding:7px 11px; font-size:12px;" onclick="closeDayModal()">Kapat</button>
           </div>
         </div>
@@ -1187,8 +1245,21 @@
         });
       }
 
+      // Brand signature is part of the image itself, so it remains visible after sharing.
+      const footerY = canvas.height - 88;
+      ctx.strokeStyle = "rgba(148,163,184,0.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(64, footerY - 28);
+      ctx.lineTo(canvas.width - 64, footerY - 28);
+      ctx.stroke();
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 17px system-ui, sans-serif";
+      ctx.fillText("SoruSal • Made by Da Vinci", canvas.width - 64, footerY + 8);
+
       const b64 = canvas.toDataURL("image/png").split(",")[1] || "";
-      await saveUniversalFile(`SoruSal-${key}.png`, b64, null, "image/png");
+      await shareUniversalImage(`SoruSal-${key}.png`, b64);
     }
 
     function toggleMenu(open) {

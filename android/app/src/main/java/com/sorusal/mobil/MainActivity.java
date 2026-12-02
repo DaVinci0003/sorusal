@@ -10,7 +10,11 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
+            // addJavascriptInterface becomes visible to JavaScript after the next page load.
+            // Reload once after registration to avoid the first-load race that prevented
+            // widget detail/progress updates from reaching Android.
             webView.addJavascriptInterface(new SoruSalWidgetProvider.Bridge(this), "SoruSalNative");
+            webView.post(webView::reload);
         }
     }
 }
