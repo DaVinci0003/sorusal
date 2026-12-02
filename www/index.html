@@ -483,22 +483,42 @@
 
     async function saveUniversalFile(fileName, base64Data, textData, mimeType) {
       const fs = window.Capacitor?.Plugins?.Filesystem;
+      const share = window.Capacitor?.Plugins?.Share;
+
       if (fs) {
-        for (const directory of ["DOCUMENTS", "EXTERNAL_STORAGE", "CACHE", "DATA"]) {
-          try {
-            const opts = textData !== null
-              ? { path: fileName, data: textData, directory, encoding: "utf8", recursive: true }
-              : { path: fileName, data: base64Data, directory, recursive: true };
-            const res = await fs.writeFile(opts);
-            const share = window.Capacitor?.Plugins?.Share;
-            if (share && res?.uri) {
-              try { await share.share({ title: fileName, url: res.uri }); } catch (e) {}
-            }
-            alert(`Dosya indirildi (${directory}): ${fileName}`);
+        try {
+          if (typeof fs.requestPermissions === "function") {
+            await fs.requestPermissions();
+          }
+        } catch (e) {}
+
+        try {
+          const dlOpts = textData !== null
+            ? { path: `Download/${fileName}`, data: textData, directory: "EXTERNAL_STORAGE", encoding: "utf8", recursive: true }
+            : { path: `Download/${fileName}`, data: base64Data, directory: "EXTERNAL_STORAGE", recursive: true };
+          await fs.writeFile(dlOpts);
+          alert(`İndirilenler klasörüne kaydedildi: ${fileName}`);
+          return;
+        } catch (err) {}
+
+        try {
+          const cacheOpts = textData !== null
+            ? { path: fileName, data: textData, directory: "CACHE", encoding: "utf8", recursive: true }
+            : { path: fileName, data: base64Data, directory: "CACHE", recursive: true };
+          const res = await fs.writeFile(cacheOpts);
+          if (share && res?.uri) {
+            await share.share({
+              title: fileName,
+              url: res.uri,
+              dialogTitle: "Dosyayı Kaydet veya Paylaş"
+            });
             return;
-          } catch (err) {}
-        }
+          }
+          alert(`Dosya kaydedildi: ${res?.uri || fileName}`);
+          return;
+        } catch (err) {}
       }
+
       const blob = textData !== null
         ? new Blob([textData], { type: mimeType })
         : new Blob([Uint8Array.from(atob(base64Data), c => c.charCodeAt(0))], { type: mimeType });
@@ -904,79 +924,136 @@
       const st = getMonthSummaryStats(year, month);
       const accentHex = (COLOR_ITEMS.find(c => c.id === state.selectedColor) || COLOR_ITEMS[0]).hex;
       const canvas = document.createElement("canvas");
-      canvas.width = 760;
-      canvas.height = 880;
+      canvas.width = 820;
+      canvas.height = 660;
       const ctx = canvas.getContext("2d");
 
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#1e293b";
       ctx.beginPath();
-      ctx.roundRect(30, 30, canvas.width - 60, canvas.height - 60, 32);
+      ctx.roundRect(24, 24, canvas.width - 48, canvas.height - 48, 28);
       ctx.fill();
 
+      ctx.textAlign = "left";
       ctx.fillStyle = "#f8fafc";
-      ctx.font = "bold 30px system-ui, sans-serif";
-      ctx.fillText(`${MONTHS_TR[month]} ${year} • Aylık Özet`, 64, 92);
+      ctx.font = "bold 28px system-ui, sans-serif";
+      ctx.fillText(`${MONTHS_TR[month]} ${year} Özeti`, 52, 82);
 
-      const drawArc = (cx, cy, r, s, e, col, w) => {
-        ctx.beginPath(); ctx.arc(cx, cy, r, s, e); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.stroke();
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 14px system-ui, sans-serif";
+      ctx.fillText(`Günlük Hedef: ${st.dailyGoal} × ${st.daysInMonth} gün = ${st.monthGoal} soru`, 52, 110);
+
+      const drawArc = (cx, cy, r, s, e, col, w, cap = "round") => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, s, e);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = w;
+        ctx.lineCap = cap;
+        ctx.stroke();
       };
-      drawArc(220, 240, 88, 0, Math.PI * 2, "rgba(148,163,184,0.2)", 24);
-      drawArc(220, 240, 88, -Math.PI / 2, -Math.PI / 2 + Math.min(1, st.totalSolved / st.monthGoal) * Math.PI * 2, accentHex, 24);
-      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 32px system-ui, sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(`%${st.goalPct}`, 220, 250);
-      ctx.font = "bold 17px system-ui, sans-serif"; ctx.fillStyle = "#94a3b8";
-      ctx.fillText("Aylık Hedef", 220, 365);
 
-      drawArc(540, 240, 88, 0, Math.PI * 2, "rgba(148,163,184,0.2)", 24);
+      const leftCx = 460, rightCx = 665, ringCy = 135, ringR = 64, ringW = 18;
+      drawArc(leftCx, ringCy, ringR, 0, Math.PI * 2, "rgba(148,163,184,0.2)", ringW);
+      drawArc(
+        leftCx, ringCy, ringR,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.min(1, st.totalSolved / Math.max(1, st.monthGoal)) * Math.PI * 2,
+        accentHex, ringW
+      );
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 24px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`%${st.goalPct}`, leftCx, ringCy + 8);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 14px system-ui, sans-serif";
+      ctx.fillText(`Toplam: ${st.totalSolved} / ${st.monthGoal}`, leftCx, ringCy + 92);
+
+      drawArc(rightCx, ringCy, ringR, 0, Math.PI * 2, "rgba(148,163,184,0.2)", ringW);
       const totalCWB = st.totalD + st.totalY + st.totalB;
       if (totalCWB > 0) {
         let ang = -Math.PI / 2;
-        for (const p of [{ v: st.totalD, c: "#22c55e" }, { v: st.totalY, c: "#ef4444" }, { v: st.totalB, c: "#64748b" }]) {
+        for (const p of [
+          { v: st.totalD, c: "#22c55e" },
+          { v: st.totalY, c: "#ef4444" },
+          { v: st.totalB, c: "#64748b" }
+        ]) {
           if (p.v > 0) {
             const sw = (p.v / totalCWB) * Math.PI * 2;
-            ctx.beginPath(); ctx.arc(540, 240, 88, ang, ang + sw); ctx.strokeStyle = p.c; ctx.lineWidth = 24; ctx.lineCap = "butt"; ctx.stroke();
+            drawArc(rightCx, ringCy, ringR, ang, ang + sw, p.c, ringW, "butt");
             ang += sw;
           }
         }
       }
-      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 32px system-ui, sans-serif";
-      ctx.fillText(`%${st.accPct}`, 540, 250);
-      ctx.font = "bold 17px system-ui, sans-serif"; ctx.fillStyle = "#94a3b8";
-      ctx.fillText("Dağılım", 540, 365);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 24px system-ui, sans-serif";
+      ctx.fillText(`%${st.accPct}`, rightCx, ringCy + 8);
+
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.fillStyle = "#22c55e";
+      ctx.fillText(`Doğru: ${st.totalD} (%${st.dPct})`, rightCx, ringCy + 90);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillText(`Yanlış: ${st.totalY} (%${st.yPct})`, rightCx, ringCy + 110);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText(`Boş: ${st.totalB} (%${st.bPct})`, rightCx, ringCy + 130);
 
       ctx.fillStyle = "rgba(255,255,255,0.05)";
-      ctx.beginPath(); ctx.roundRect(64, 405, canvas.width - 128, 175, 22); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(52, 145, 310, 120, 18);
+      ctx.fill();
 
-      ctx.textAlign = "left"; ctx.fillStyle = "#94a3b8"; ctx.font = "bold 18px system-ui, sans-serif";
-      ctx.fillText("Toplam Çözülen", 92, 448);
-      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 42px system-ui, sans-serif";
-      ctx.fillText(`${st.totalSolved}`, 92, 502);
-      ctx.fillStyle = "#94a3b8"; ctx.font = "17px system-ui, sans-serif";
-      ctx.fillText(`Hedef: ${st.monthGoal}`, 92, 542);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 14px system-ui, sans-serif";
+      ctx.fillText("En Çok Soru Çözülen Gün", 72, 180);
 
-      ctx.textAlign = "right"; ctx.font = "bold 21px system-ui, sans-serif";
-      ctx.fillStyle = "#22c55e"; ctx.fillText(`Doğru: ${st.totalD} (%${st.dPct})`, canvas.width - 92, 452);
-      ctx.fillStyle = "#ef4444"; ctx.fillText(`Yanlış: ${st.totalY} (%${st.yPct})`, canvas.width - 92, 496);
-      ctx.fillStyle = "#94a3b8"; ctx.fillText(`Boş: ${st.totalB} (%${st.bPct})`, canvas.width - 92, 540);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 22px system-ui, sans-serif";
+      const bestDayStr = st.bestDay
+        ? `${st.bestDay.day} ${MONTHS_TR[month]} (${st.bestDay.solved} soru)`
+        : "Kayıt bulunmuyor";
+      ctx.fillText(bestDayStr, 72, 218);
 
-      ctx.textAlign = "left"; ctx.fillStyle = "#f8fafc"; ctx.font = "bold 18px system-ui, sans-serif";
-      const bestLine = st.bestDay ? `En Çok Çözülen Gün: ${st.bestDay.day} ${MONTHS_TR[month]} (${st.bestDay.solved} soru)` : "En Çok Çözülen Gün: Veri yok";
-      ctx.fillText(bestLine, 64, 622);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "13px system-ui, sans-serif";
+      ctx.fillText(`Toplam İşaretlenen: ${totalCWB} soru`, 72, 246);
 
+      const chartX = 52, chartY = 310, chartW = canvas.width - 104, chartH = 250;
       ctx.fillStyle = "rgba(255,255,255,0.04)";
-      ctx.fillRect(64, 645, canvas.width - 128, 130);
+      ctx.beginPath();
+      ctx.roundRect(chartX, chartY, chartW, chartH, 18);
+      ctx.fill();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.fillText("Günlük Soru Dağılımı", chartX + 18, chartY + 28);
+
       const maxS = Math.max(1, ...st.bars.map(b => b.solved));
-      const bw = (canvas.width - 148) / st.bars.length;
+      const innerX = chartX + 18;
+      const innerW = chartW - 36;
+      const barBaseY = chartY + chartH - 32;
+      const maxBarH = chartH - 78;
+      const bw = innerW / st.bars.length;
+
       st.bars.forEach((b, idx) => {
-        const bh = Math.max(3, Math.round((b.solved / maxS) * 108));
-        ctx.fillStyle = b.solved > 0 ? accentHex : "rgba(148,163,184,0.25)";
-        ctx.fillRect(74 + idx * bw, 765 - bh, Math.max(3, bw - 4), bh);
+        const bh = Math.max(4, Math.round((b.solved / maxS) * maxBarH));
+        const bx = innerX + idx * bw;
+        ctx.fillStyle = b.solved > 0 ? accentHex : "rgba(148,163,184,0.22)";
+        ctx.fillRect(bx + 1.5, barBaseY - bh, Math.max(3, bw - 3), bh);
+
+        if (b.day === 1 || b.day % 5 === 0 || b.day === st.daysInMonth) {
+          ctx.fillStyle = "#64748b";
+          ctx.font = "11px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(String(b.day), bx + bw / 2, barBaseY + 18);
+        }
       });
 
-      ctx.textAlign = "right"; ctx.fillStyle = "#94a3b8"; ctx.font = "600 16px system-ui, sans-serif";
-      ctx.fillText("Soru Sal • Made by DaVinci", canvas.width - 64, 825);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.fillText("Sorusal  •  Made by Da Vinci", canvas.width - 52, canvas.height - 42);
 
       const b64 = canvas.toDataURL("image/png").split(",")[1] || "";
       saveUniversalFile(`SoruSal-Ozet-${st.mKey}.png`, b64, null, "image/png");
