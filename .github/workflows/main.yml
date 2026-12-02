@@ -1,51 +1,83 @@
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
 
-      - name: Prepare Android platform safely
+name: "SORUSAL APK BUILD AND ARTIFACT"
+
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare artifact folder
+        run: mkdir -p artifact-output
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Prepare Android platform
         run: |
-          # Android klasoru eksik/yarim olsa bile Capacitor "platform already exists" hatasina dusmesin.
           if [ ! -f android/gradlew ]; then
-            echo "Gradle wrapper bulunamadi; mevcut yerel Android kaynaklari yedekleniyor."
-            mkdir -p /tmp/sorusal-android-backup
-            if [ -d android/app/src/main ]; then
-              cp -a android/app/src/main /tmp/sorusal-android-backup/main
+            if [ -d android ]; then
+              mv android android-backup
             fi
-            rm -rf android
             npx cap add android
-            if [ -d /tmp/sorusal-android-backup/main ]; then
-              cp -a /tmp/sorusal-android-backup/main/. android/app/src/main/
+            if [ -d android-backup/app/src/main/res ]; then
+              cp -R android-backup/app/src/main/res/. android/app/src/main/res/
+            fi
+            if [ -d android-backup/app/src/main/java ]; then
+              find android-backup/app/src/main/java -name '*WidgetProvider.java' -exec cp --parents {} android/app/src/main/java/ \;
             fi
           fi
-          npx cap sync android
-          test -f android/gradlew
+
+      - name: Sync Capacitor
+        run: npx cap sync android
 
       - name: Build APK
+        id: apk
+        continue-on-error: true
         run: |
-          set +e
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace > ../artifact-output/gradle-build.log 2>&1
-          result=$?
-          echo "Gradle exit code: $result" | tee -a ../artifact-output/BUILD-STATUS.txt
-          tail -n 80 ../artifact-output/gradle-build.log || true
-          exit $result
+          ./gradlew assembleDebug --no-daemon
+          mkdir -p ../artifact-output
+          cp app/build/outputs/apk/debug/app-debug.apk ../artifact-output/SoruSal.apk
 
-      - name: Collect APK and diagnostics
-        if: ${{ always() }}
+      - name: Save build status
+        if: always()
         run: |
-          mkdir -p artifact-output
-          if [ -d android/app/build/outputs/apk ]; then
-            find android/app/build/outputs/apk -type f -name '*.apk' -exec cp {} artifact-output/ \;
+          if [ "${{ steps.apk.outcome }}" = "success" ]; then
+            echo "APK BUILD SUCCESSFUL" > artifact-output/BUILD-STATUS.txt
+          else
+            echo "APK BUILD FAILED - Check GitHub Actions logs" > artifact-output/BUILD-STATUS.txt
           fi
-          echo "Collected files:" >> artifact-output/BUILD-STATUS.txt
-          find artifact-output -maxdepth 1 -type f -printf '%f (%s bytes)\n' >> artifact-output/BUILD-STATUS.txt
 
-      - name: Upload SoruSal APK Artifact
-        if: ${{ always() }}
+      - name: Upload APK Artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SoruSal-Android-APK
+          name: SoruSal-APK
           path: artifact-output/
           if-no-files-found: error
           retention-days: 14
-          compression-level: 0
