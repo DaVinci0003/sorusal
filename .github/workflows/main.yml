@@ -33,29 +33,55 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Prepare Android platform and widget
+      - name: Prepare Android platform
         run: |
           if [ ! -f android/gradlew ]; then
-            if [ -d android ]; then mv android android-backup; fi
-            npx cap add android
-            if [ -d android-backup/app/src/main/res ]; then
-              cp -a android-backup/app/src/main/res/. android/app/src/main/res/
+            if [ -d android ]; then
+              mv android android-source
             fi
-            if [ -d android-backup/app/src/main/java/com/sorusal/mobil ]; then
-              mkdir -p android/app/src/main/java/com/sorusal/mobil
-              cp -a android-backup/app/src/main/java/com/sorusal/mobil/. android/app/src/main/java/com/sorusal/mobil/
+            npx cap add android
+            if [ -d android-source/app/src/main/res ]; then
+              mkdir -p android/app/src/main/res
+              cp -a android-source/app/src/main/res/. android/app/src/main/res/
+            fi
+            if [ -d android-source/app/src/main/java ]; then
+              mkdir -p android/app/src/main/java
+              cp -a android-source/app/src/main/java/. android/app/src/main/java/
             fi
           fi
-          mkdir -p android/app/src/main/java/com/sorusal/mobil
-          python3 - <<'PY'
+
+          python3 - <<'PYCODE'
           from pathlib import Path
-          p = Path('android/app/src/main/AndroidManifest.xml')
-          s = p.read_text()
-          receiver = '''\n        <receiver android:name=".SoruSalWidgetProvider" android:exported="true" android:label="SoruSal (2x2)">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_2x2" />\n        </receiver>\n'''
-          if 'SoruSalWidgetProvider' not in s:
-              s = s.replace('</application>', receiver + '    </application>')
-          p.write_text(s)
-          PY
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          app_start = re.search(r"<application\b[^>]*>", text)
+          if not app_start:
+              raise SystemExit("AndroidManifest.xml içinde application etiketi bulunamadı.")
+          app_tag = app_start.group(0)
+          app_tag = re.sub(r'\s+android:icon="[^"]*"', '', app_tag)
+          app_tag = re.sub(r'\s+android:roundIcon="[^"]*"', '', app_tag)
+          app_tag = app_tag[:-1] + ' android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">'
+          text = text[:app_start.start()] + app_tag + text[app_start.end():]
+
+          receiver = """
+                  <receiver
+                      android:name=".SoruSalWidgetProvider"
+                      android:exported="true"
+                      android:label="SoruSal (2x2)">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/widget_2x2_info" />
+                  </receiver>
+          """
+          if "SoruSalWidgetProvider" not in text:
+              text = text.replace("</application>", receiver + "\n    </application>")
+          manifest.write_text(text, encoding="utf-8")
+          PYCODE
 
       - name: Sync Capacitor
         run: npx cap sync android
@@ -77,7 +103,7 @@ jobs:
           if [ "${{ steps.apk.outcome }}" = "success" ]; then
             echo "APK BUILD SUCCESSFUL" > artifact-output/BUILD-STATUS.txt
           else
-            echo "APK BUILD FAILED OR SKIPPED - Check Actions logs" > artifact-output/BUILD-STATUS.txt
+            echo "APK BUILD FAILED - Check the Build APK step logs" > artifact-output/BUILD-STATUS.txt
           fi
 
       - name: Upload APK Artifact
