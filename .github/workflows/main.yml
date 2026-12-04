@@ -1,4 +1,3 @@
-
 name: "SORUSAL APK BUILD AND ARTIFACT"
 
 "on":
@@ -13,7 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,20 +33,29 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Prepare Android platform
+      - name: Prepare Android platform and widget
         run: |
           if [ ! -f android/gradlew ]; then
-            if [ -d android ]; then
-              mv android android-backup
-            fi
+            if [ -d android ]; then mv android android-backup; fi
             npx cap add android
             if [ -d android-backup/app/src/main/res ]; then
-              cp -R android-backup/app/src/main/res/. android/app/src/main/res/
+              cp -a android-backup/app/src/main/res/. android/app/src/main/res/
             fi
-            if [ -d android-backup/app/src/main/java ]; then
-              find android-backup/app/src/main/java -name '*WidgetProvider.java' -exec cp --parents {} android/app/src/main/java/ \;
+            if [ -d android-backup/app/src/main/java/com/sorusal/mobil ]; then
+              mkdir -p android/app/src/main/java/com/sorusal/mobil
+              cp -a android-backup/app/src/main/java/com/sorusal/mobil/. android/app/src/main/java/com/sorusal/mobil/
             fi
           fi
+          mkdir -p android/app/src/main/java/com/sorusal/mobil
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          receiver = '''\n        <receiver android:name=".SoruSalWidgetProvider" android:exported="true" android:label="SoruSal (2x2)">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_2x2" />\n        </receiver>\n'''
+          if 'SoruSalWidgetProvider' not in s:
+              s = s.replace('</application>', receiver + '    </application>')
+          p.write_text(s)
+          PY
 
       - name: Sync Capacitor
         run: npx cap sync android
