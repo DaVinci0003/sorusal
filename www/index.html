@@ -325,7 +325,10 @@
           <div class="ring-center" id="goalPct">%0</div>
         </div>
         <div class="corners-row">
-          <span id="solvedCountText" style="font-weight:700; color:var(--muted);">0 soru</span>
+          <div style="display:flex; flex-direction:column; align-items:flex-start; gap:6px;">
+            <span id="solvedCountText" style="font-weight:700; color:var(--muted);">0 soru</span>
+            <button id="undoQuestionsBtn" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="undoLastQuestions()" disabled>Geri al</button>
+          </div>
           <span>Hedef</span>
         </div>
       </div>
@@ -493,7 +496,8 @@
         notifEnabled: true,
         notifTime: "21:00",
         days: {},
-        notes: {}
+        notes: {},
+        undoStack: []
       };
       if (!raw || typeof raw !== "object") return base;
       return {
@@ -502,7 +506,8 @@
         selectedWheel: raw.selectedWheel || raw.selectedWidget || "single",
         goalByMonth: raw.goalByMonth || {},
         days: raw.days || {},
-        notes: raw.notes || {}
+        notes: raw.notes || {},
+        undoStack: Array.isArray(raw.undoStack) ? raw.undoStack : []
       };
     }
 
@@ -695,10 +700,29 @@
       if (d === 0 && y === 0 && b === 0) return;
       const k = todayKey();
       const cur = getDay(k);
+      state.undoStack = Array.isArray(state.undoStack) ? state.undoStack : [];
+      state.undoStack.push({ key: k, d, y, b, at: Date.now() });
+      if (state.undoStack.length > 200) state.undoStack.shift();
       state.days[k] = { d: cur.d + d, y: cur.y + y, b: cur.b + b };
       document.getElementById("inCorrect").value = "";
       document.getElementById("inWrong").value = "";
       document.getElementById("inBlank").value = "";
+      save();
+    }
+
+    function undoLastQuestions() {
+      const stack = Array.isArray(state.undoStack) ? state.undoStack : [];
+      if (!stack.length) return;
+      const last = stack.pop();
+      const current = state.days[last.key] || { d: 0, y: 0, b: 0 };
+      const next = {
+        d: Math.max(0, (current.d || 0) - (last.d || 0)),
+        y: Math.max(0, (current.y || 0) - (last.y || 0)),
+        b: Math.max(0, (current.b || 0) - (last.b || 0))
+      };
+      if (next.d + next.y + next.b === 0) delete state.days[last.key];
+      else state.days[last.key] = next;
+      state.undoStack = stack;
       save();
     }
 
@@ -983,7 +1007,7 @@
         <div class="row" style="justify-content:space-between; margin-bottom:12px;">
           <strong style="font-size:16px;">${MONTHS_TR[st.month]} ${st.year} Özeti</strong>
           <div class="row">
-            <button style="padding:7px 11px; font-size:12px;" onclick="downloadMonthPNG(${st.year}, ${st.month})">PNG İndir</button>
+            <button style="padding:7px 11px; font-size:12px;" onclick="downloadMonthPNG(${st.year}, ${st.month})">Paylaş</button>
             <button class="secondary" style="padding:7px 11px; font-size:12px;" onclick="closeDayModal()">Kapat</button>
           </div>
         </div>
@@ -1583,6 +1607,8 @@
 
       drawGoalRing(solved, goal);
       drawRatioRing(day.d, day.y, day.b);
+      const undoBtn = document.getElementById("undoQuestionsBtn");
+      if (undoBtn) undoBtn.disabled = !Array.isArray(state.undoStack) || state.undoStack.length === 0;
       renderBars();
       renderNotes();
       syncNativeWidget(solved, goal);

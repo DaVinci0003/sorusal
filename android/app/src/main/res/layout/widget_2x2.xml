@@ -20,6 +20,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
+        android:minWidth="76dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp"
+        android:background="@drawable/widget_detail_background"
         android:gravity="center"
         android:orientation="vertical">
 
@@ -27,18 +33,20 @@
             android:id="@+id/widget_pct_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:gravity="center"
             android:text="%0"
             android:textColor="#FFFFFF"
-            android:textSize="16sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_solved_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:gravity="center"
             android:text="0 soru"
-            android:textColor="#CBD5E1"
-            android:textSize="11sp"
+            android:textColor="#E2E8F0"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 </FrameLayout>
