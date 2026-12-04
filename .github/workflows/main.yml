@@ -86,6 +86,26 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Validate Android XML color values
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import re
+
+          invalid = []
+          for path in Path("android/app/src/main/res").rglob("*.xml"):
+              content = path.read_text(encoding="utf-8")
+              for match in re.finditer(r"#[0-9A-Fa-f]+", content):
+                  value = match.group(0)
+                  if len(value) not in (4, 5, 7, 9):
+                      invalid.append(f"{path}: {value}")
+          if invalid:
+              print("Invalid Android XML color values:")
+              print("\n".join(invalid))
+              raise SystemExit(1)
+          print("Android XML color values look valid.")
+          PYCODE
+
       - name: Build APK
         id: apk
         continue-on-error: true
